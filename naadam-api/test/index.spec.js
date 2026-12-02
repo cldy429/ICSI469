@@ -8,6 +8,17 @@ const post = (path, body, client = crypto.randomUUID()) => SELF.fetch(url(path),
   body: JSON.stringify(body),
 });
 
+async function readPacket(reader) {
+  const decoder = new TextDecoder();
+  let buffered = '';
+  while (!buffered.includes('\n\n')) {
+    const {value, done} = await reader.read();
+    if (done) throw new Error('SSE closed before a full event');
+    buffered += decoder.decode(value, {stream: true});
+  }
+  return JSON.parse(buffered.slice(6, buffered.indexOf('\n\n')));
+}
+
 describe('Naadam API', () => {
   it('serves health and returns API errors for unknown routes and invalid methods', async () => {
     expect(await (await SELF.fetch(url('/api/health'))).json()).toMatchObject({ok: true, service: 'naadam-api'});
@@ -17,8 +28,8 @@ describe('Naadam API', () => {
     expect(response.headers.get('Allow')).toBe('POST');
   });
 
-  it('rejects invalid bodies and wrestler pairs', async () => {
-    for (const query of ['red=0&blue=0', 'red=0', 'red=0&blue=512', 'red=no&blue=1']) {
+  it('rejects invalid bodies and simulation speeds', async () => {
+    for (const query of ['speed=0', 'speed=2', 'speed=-1', 'speed=no']) {
       expect((await SELF.fetch(url('/api/wrestling/events?' + query))).status).toBe(400);
     }
     expect((await post('/api/comments', {text: ' '})).status).toBe(400);
@@ -91,17 +102,28 @@ describe('Naadam API', () => {
     expect((await post('/api/wrestlers', {})).status).toBe(405);
   });
 
-  it('streams wrestlers from all 512 registrations including a mixed-rank group', async () => {
-    const response = await SELF.fetch(url('/api/wrestling/events?red=510&blue=511'));
-    expect(response.status).toBe(200);
-    const reader = response.body.getReader();
-    const packet = JSON.parse(new TextDecoder().decode((await reader.read()).value).slice(6).trim());
-    const ids = packet.bouts.flatMap(bout => bout.wrestlers.map(wrestler => wrestler.id));
-    expect(ids).toHaveLength(16);
-    expect(new Set(ids).size).toBe(16);
-    expect(ids.slice(0, 2)).toEqual([510, 511]);
-    expect(ids.every(id => id >= 496 && id < 512)).toBe(true);
-    await reader.cancel();
+  it('shares one backend tournament between viewers and exposes only completed results', async () => {
+    const first = await SELF.fetch(url('/api/wrestling/events?speed=5'));
+    const second = await SELF.fetch(url('/api/wrestling/events?speed=5'));
+    const readers = [first.body.getReader(), second.body.getReader()];
+    const packets = await Promise.all(readers.map(async reader => await readPacket(reader)));
+    expect(packets[0].runId).toBe(packets[1].runId);
+    expect(packets[0].startedAt).toBe(packets[1].startedAt);
+    expect(packets[0].totalWrestlers).toBe(512);
+    expect(packets[0].totalBouts).toBe(511);
+    expect(packets[0].rounds.map(round => round.total)).toEqual([256, 128, 64, 32, 16, 8, 4, 2, 1]);
+    const ids = packets[0].bouts.flatMap(bout => bout.wrestlers.map(wrestler => wrestler.id));
+    expect(ids.length).toBeLessThanOrEqual(32);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.every(id => id >= 0 && id < 512)).toBe(true);
+    await Promise.all(readers.map(reader => reader.cancel()));
+    const results = await (await SELF.fetch(url('/api/wrestling/results?speed=5&round=1'))).json();
+    const state = await (await SELF.fetch(url('/api/wrestling/state?speed=5'))).json();
+    expect(state.runId).toBe(packets[0].runId);
+    expect(results.items.every(result => result.endedAt <= state.second)).toBe(true);
+    expect(state.champion).toBeNull();
+    expect((await post('/api/wrestling/reset?speed=5', {})).status).toBe(409);
+    expect((await SELF.fetch(url('/api/wrestling/results?round=10'))).status).toBe(400);
   });
 
   it('persists comments, filters topics, and increments simultaneous likes atomically', async () => {
@@ -132,25 +154,27 @@ describe('Naadam API', () => {
     expect(await update.json()).toEqual({ok: true, plan: 'premium', demo: true});
   });
 
-  it('streams the wrestling lineup and crowd data', async () => {
-    const response = await SELF.fetch(url('/api/wrestling/events?red=4&blue=5'));
+  it('streams 16 concurrent bouts with crowd data and keeps the connection authoritative', async () => {
+    const response = await SELF.fetch(url('/api/wrestling/events'));
     expect(response.headers.get('Content-Type')).toContain('text/event-stream');
     const reader = response.body.getReader();
-    const {value} = await reader.read();
-    const packet = JSON.parse(new TextDecoder().decode(value).slice(6).trim());
-    expect(packet.second).toBe(0);
-    expect(packet.bouts).toHaveLength(8);
-    expect(new Set(packet.bouts.flatMap(bout => bout.wrestlers.map(wrestler => wrestler.id))).size).toBe(16);
-    expect(packet.bouts[0].wrestlers.map(wrestler => wrestler.id)).toEqual([4, 5]);
-    expect(packet.crowd.level).toBe(1);
+    const packet = await readPacket(reader);
+    expect(packet.schemaVersion).toBe(2);
+    expect(packet.round).toBe(1);
+    expect(packet.bouts).toHaveLength(16);
+    expect(packet.maxBouts).toBe(16);
+    expect(new Set(packet.bouts.flatMap(bout => bout.wrestlers.map(wrestler => wrestler.id))).size).toBe(32);
+    expect(packet.crowd.level).toBeGreaterThanOrEqual(1);
+    expect(packet.crowd.level).toBeLessThanOrEqual(5);
+    expect((await SELF.fetch(url('/api/wrestling/reset'))).status).toBe(405);
     await reader.cancel();
   });
 
-  it('broadcasts a saved comment to a connected race/chat viewer', async () => {
+  it('broadcasts a saved comment to a connected chat viewer', async () => {
     const response = await SELF.fetch(url('/api/events'));
     const reader = response.body.getReader();
     const decode = bytes => JSON.parse(new TextDecoder().decode(bytes).slice(6).trim());
-    expect(decode((await reader.read()).value).type).toBe('race');
+    expect(decode((await reader.read()).value).type).toBe('connected');
     const created = await post('/api/comments', {text: 'Шууд дамжуулалт', topic: 'live'});
     const comment = await created.json();
     expect(decode((await reader.read()).value)).toEqual({type: 'comment', comment});

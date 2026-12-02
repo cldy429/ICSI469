@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="./css/extras.css" />
 <link rel="stylesheet" href="./css/live.css" />
 <link rel="stylesheet" href="./css/wrestling.css" />
+<link rel="stylesheet" href="./css/racing.css" />
+<link rel="stylesheet" href="./css/archery.css" />
 <script src="./js/theme.js"></script>
 </head>
 <body>
@@ -60,13 +62,30 @@
     </section>
 
     <section id="page-racing" class="page sport-page" aria-labelledby="racing-title">
-      <div class="page-heading"><div><span class="micro-label"><span class="gold-star">✦</span> 02 / ЭРИЙН ГУРВАН НААДАМ</span><h2 id="racing-title">ХУРДАН <em>МОРЬ</em><span class="heading-asterisk">✳</span></h2><p>Тал нутгийн хийморь — уралдааны явцыг замын зураг дээр агшин бүрд дагаарай.</p></div><div class="demo-pill"><span class="stream-dot"></span> DEMO · SIMULATED EVENT DATA</div></div>
+      <div class="page-heading race-heading"><div><span class="micro-label">02 / ТАЛ НУТГИЙН ХУРД</span><h2 id="racing-title">Хурдан <em>морь</em></h2><p>Зуун хүлгийн тоос. Нэг бариа.</p></div><div class="race-heading-status"><span class="race-total-badge">100 <small>МОРЬ</small></span><span id="race-stream-state" role="status">Холбогдож байна…</span></div></div>
       <div class="racing-grid">
-        <div class="race-main"><div class="viewer-bar"><div class="viewer-title"><span class="live-flag"><span class="stream-dot"></span> LIVE VISUALIZATION</span><span>RACE MAP</span></div><div class="viewer-controls"><button type="button" class="viewer-control" data-go="live">● <span>Live</span></button><button type="button" class="viewer-control" id="race-pause">Ⅱ <span>Зогсоох</span></button></div></div>
-          <div class="canvas-wrap field-wrap"><div id="race-field" class="field-layer"></div></div>
-          <div class="race-timeline"><div class="timeline-top"><span>УРАЛДААНЫ ЯВЦ</span><strong id="race-distance">0 / 18,000 м</strong></div><div class="track-progress"><div id="track-fill" class="track-fill"></div><span class="finish-flag">⚑</span></div><div class="timeline-foot"><span>ГАРАА</span><span id="race-phase">Уралдаан үргэлжилж байна</span><span>БАРИА</span></div></div>
+        <div class="race-main">
+          <div class="viewer-bar"><div class="viewer-title"><span class="live-flag"><span class="stream-dot"></span> ХҮЙ ДОЛООН ХУДАГ</span><span>18 КМ · ЗАМЫН ДЕМО</span></div><div class="viewer-controls"><button type="button" class="viewer-control" data-go="live">● <span>Live</span></button><button type="button" class="viewer-control" id="race-pause" aria-pressed="false" aria-label="Уралдааны дүрслэлийг түр зогсоох">Ⅱ <span>Түр зогсоох</span></button></div></div>
+          <div class="canvas-wrap field-wrap race-map-wrap">
+            <div id="race-field" class="field-layer" role="group" aria-label="100 морины уралдааны зам, шууд байрлал"></div>
+            <div class="race-map-hud"><span><small>ТЭРГҮҮЛЭГЧ</small><b id="race-leader-name">—</b></span><span><small>БАРИАНД ИРСЭН</small><b id="race-finished-count">0 / 100</b></span></div>
+            <div class="race-map-legend"><span><i class="race-key-lead"></i>Эхний 5</span><span><i class="race-key-horse"></i>Морьд</span><span><i class="race-key-selected"></i>Дагаж буй</span><small>12× ДЕМО</small></div>
+          </div>
+          <div class="race-timeline"><div class="timeline-top"><span>ТЭРГҮҮЛЭГЧИЙН ТУУЛСАН ЗАМ</span><strong id="race-distance">0 / 18,000 м</strong></div><div class="track-progress"><div id="track-fill" class="track-fill"></div><span class="finish-flag">⚑</span></div><div class="timeline-foot"><span>ГАРАА</span><span id="race-phase">Уралдаан эхэлж байна</span><span>БАРИА</span></div></div>
+          <section class="race-selected" id="race-selected" hidden aria-label="Сонгосон морины мэдээлэл">
+            <div class="race-selected-title"><span class="race-horse-emblem" aria-hidden="true">♞</span><div><small>ДАГАЖ БУЙ МОРЬ</small><h3 id="race-selected-name"></h3><p id="race-selected-origin"></p></div></div>
+            <div class="race-selected-stats"><span><small>БАЙР</small><b id="race-selected-rank"></b></span><span><small>ХУРД</small><b id="race-selected-speed"></b></span><span><small>ТУУЛСАН</small><b id="race-selected-distance"></b></span></div>
+            <div class="race-selected-people"><span>Уяач <b id="race-selected-trainer"></b></span><span>Унаач <b id="race-selected-rider"></b></span><small>Зохиомол демо бүртгэл</small></div>
+          </section>
         </div>
-        <aside class="racing-aside"><div class="aside-top"><span class="micro-label">УРАЛДААНЫ АНГИЛАЛ</span><div class="age-tabs" role="group" aria-label="Морины насны ангилал"><button class="age-tab active" data-age="Азарга" type="button">Азарга</button><button class="age-tab" data-age="Соёолон" type="button">Соёолон</button><button class="age-tab" data-age="Их нас" type="button">Их нас</button></div></div><div class="aside-heading"><h3>ТЭРГҮҮЛЖ БУЙ <em>МОРЬД</em></h3><span id="racer-count">06 / 06</span></div><div id="leaderboard" class="leaderboard" aria-live="polite"></div><div class="aside-footer"><div><small>ДЭЭЖ ХУРД</small><b id="top-speed">— км/ц</b></div><div><small>STREAM UPDATE</small><b id="last-update">—</b></div></div></aside>
+        <aside class="racing-aside">
+          <div class="aside-top"><span class="micro-label">НАСНЫ АНГИЛАЛ</span><div class="age-tabs" role="group" aria-label="Морины насны ангилал"><button class="age-tab active" data-age="Азарга" aria-pressed="true" type="button">Азарга</button><button class="age-tab" data-age="Соёолон" aria-pressed="false" type="button">Соёолон</button><button class="age-tab" data-age="Их нас" aria-pressed="false" type="button">Их нас</button></div></div>
+          <div class="aside-heading"><h3>Уралдааны <em>явц</em></h3><span id="racer-count">0 / 100</span></div>
+          <div class="race-search"><label for="race-search">Морь хайх</label><input id="race-search" type="search" placeholder="Нэр, дугаар, уяач…" autocomplete="off"/><select id="race-list-mode" aria-label="Харагдах морины тоо"><option value="10">Эхний 10</option><option value="100">Бүх 100</option></select></div>
+          <p id="race-search-count" class="race-search-count">100 морь талбай дээр · нэр, дугаараар хайх</p>
+          <div id="leaderboard" class="leaderboard" aria-label="Морьдын эрэмбэ"></div>
+          <div class="aside-footer"><div><small>ДЭЭЖ ХУРД</small><b id="top-speed">— км/ц</b></div><div><small>СҮҮЛИЙН МЭДЭЭ</small><b id="last-update">—</b></div></div>
+        </aside>
       </div>
     </section>
 
@@ -88,13 +107,19 @@
           <span id="wt-crowd-event" hidden></span>
           <span class="wt-sr-only" id="wt-crowd-chant" role="status"></span>
         </div>
+        <aside class="wt-tournament-hud" aria-label="Тэмцээний явц">
+          <div class="wt-hud-heading"><b id="wt-round">1-р даваа</b><span id="wt-connection" role="status">Холбогдож байна…</span></div>
+          <div class="wt-hud-counts"><span><b id="wt-active">0</b>/16 барилдаан</span><span><b id="wt-remaining">512</b> бөх</span></div>
+          <div class="wt-hud-controls"><label>Хурд <select id="wt-speed" aria-label="Симуляцийн хурд"><option value="1">1×</option><option value="5">5×</option><option value="10">10×</option></select></label><time id="wt-time">00:00</time><button type="button" id="wt-replay" hidden>Шинэ демо</button></div>
+          <progress id="wt-progress" value="0" max="511" aria-label="Нийт 511 барилдааны явц"></progress>
+        </aside>
+        <section id="wt-champion" class="wt-champion" hidden aria-label="Тэмцээний түрүү">
+          <span aria-hidden="true">✦</span><p>9 ДАВАА · ТЭМЦЭЭНИЙ ТҮРҮҮ</p><button type="button"><b></b></button><small>512 бөх · 511 барилдаан</small>
+        </section>
         <section class="wt-pair-panel" id="wt-pair-panel" aria-label="Хосын мэдээлэл" hidden>
           <div class="wt-panel-header">
             <span id="wt-phase" role="status"></span>
             <div class="wt-actions">
-              <button class="wt-control" type="button" id="wt-replay" title="Дахин тоглуулах" aria-label="Дахин тоглуулах">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.7 10a8 8 0 1 1 .9 7"/></svg>
-              </button>
               <button class="wt-control" type="button" id="wt-fullscreen" title="Бүтэн дэлгэц" aria-label="Бүтэн дэлгэц" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
               </button>
@@ -115,23 +140,46 @@
               <span data-position></span>
             </button>
           </div>
-          <div class="wt-clock">
-            <progress id="wt-progress" value="0" max="60" aria-label="Демогийн явц"></progress>
-            <span class="wt-time"><time id="wt-time" datetime="PT0S">00:00</time> / 01:00</span>
-          </div>
         </section>
         <ul class="wt-rank-legend" id="wt-rank-legend" aria-label="Бөхийн цол"></ul>
       </div>
-      <div class="bracket-panel wrestling-bracket">
-        <div class="bracket-header"><div><span class="micro-label">ТОГЛОЛТЫН СИМУЛЯЦИ</span><h3>БӨХИЙН <em>ОНООЛТ</em></h3></div><button type="button" class="outline-small" id="next-match">ДАРААГИЙН БАРИЛДААН →</button></div>
-        <div class="round-label">I ДАВАА <span class="line-fade"></span> II ДАВАА</div>
-        <div id="bracket" class="bracket"></div>
-        <div class="bracket-foot"><strong id="match-callout">БАРИЛДААН ЭХЭЛЛЭЭ</strong><span><i class="legend-red"></i> Ялагч</span><span><i class="legend-muted"></i> Хүлээгдэж буй</span><button type="button" id="reset-bracket" class="text-button">↻ Шинээр эхлэх</button></div>
-      </div>
+      <section class="wt-tournament-panel" aria-label="512 бөхийн тэмцээн">
+        <div class="wt-tournament-heading"><div><span class="micro-label">512 БӨХ · 9 ДАВАА · ШУУД ДЕМО</span><h3>Давааны явц</h3></div><span>✓ Давсан &nbsp; ↓ Унасан</span></div>
+        <p id="wt-summary" role="status">16 барилдаан зэрэг явагдана. Даваа бүр дууссаны дараа дараагийн даваа эхэлнэ.</p>
+        <div id="wt-rounds" class="wt-rounds" role="group" aria-label="Даваагаар үр дүн харах"></div>
+        <div class="wt-tournament-heading"><h3 id="wt-results-title">Сүүлийн барилдаанууд</h3><button type="button" id="wt-results-latest" hidden>Сүүлийн үр дүн</button></div>
+        <ol id="wt-results" class="wt-results"></ol>
+      </section>
     </section>
 
-    <section id="page-archery" class="page sport-page" aria-labelledby="archery-title"><div class="page-heading"><div><span class="micro-label"><span class="gold-star">✦</span> 03 / ЭРИЙН ГУРВАН НААДАМ</span><h2 id="archery-title">СУР <em>ХАРВАА</em><span class="heading-asterisk">✳</span></h2><p>Мэргэн харваачдын оюун ухаан, хараа, төвлөрлийг байны дүрслэлээр.</p></div><div class="demo-pill"><span class="stream-dot"></span> DEMO · SCORE SIMULATION</div></div>
-      <div class="archery-grid"><div class="archery-visual"><div class="viewer-bar"><div class="viewer-title"><span class="live-flag">TARGET VIEW</span><span>ХАЛХ СУР · 30 СУР</span></div><button type="button" class="viewer-control" data-go="live">● <span>Live</span></button></div><div class="canvas-wrap short-canvas field-wrap"><div id="archery-field" class="field-layer" role="img" aria-label="Сурын хана ба онолтууд"></div></div><div class="archery-caption"><span>СҮҮЛИЙН ХАРВАА</span><strong id="last-shot">БАЙНД ТУСАХЫГ ХҮЛЭЭНЭ ҮҮ</strong></div></div><div class="archery-panel"><div class="bracket-header"><div><span class="micro-label">ХАЛХ СУР · ЗАСУУЛЫН ХЯНАЛТ</span><h3>МЭРГЭН <em>ХАРВАА</em></h3></div><span class="score-count">4 СУМ × 4 ҮЕ</span></div><div class="arch-gender" role="group" aria-label="Ангилал"><button type="button" data-gender="male" class="active">Эрэгтэй · 75 м</button><button type="button" data-gender="female">Эмэгтэй · 65 м</button></div><div class="arch-status"><div><small>ҮЕ</small><b id="arch-round" data-i18n-skip>1 / 4</b></div><div><small>ХАРВААЧ</small><b id="arch-current" data-i18n-skip>—</b></div><div><small>САЛХИ</small><b id="arch-wind" data-i18n-skip>·</b></div></div><div class="arch-arrows" id="arch-arrows" data-i18n-skip></div><ol id="arch-board" class="arch-board" data-i18n-skip></ol><div class="archery-actions"><button type="button" id="shoot-arrow" class="btn btn-primary">СУМ ТАВИХ <span>↗</span></button><button type="button" id="shoot-round" class="btn btn-ghost">ҮЕ ХАРВАХ <span>⟳</span></button><button type="button" id="reset-shots" class="btn btn-ghost">ШИНЭЭР <span>↺</span></button></div><p class="help-note">※ Харваачид нь зохиомол, онолт нь симуляци. Дүрэм: Халх сурын эрэгтэй 75 м, эмэгтэй 65 м зайнаас 30 сурын хана руу харваж, онолтын тоогоор шалгаруулна.</p></div></div>
+    <section id="page-archery" class="page sport-page" aria-labelledby="archery-title">
+      <div class="page-heading arch-heading"><div><span class="micro-label">03 / ЦЭЦ МЭРГЭНИЙ УРЛАГ</span><h2 id="archery-title">Сур <em>харваа</em></h2><p>Төвлөрөл. Нэг сум. Уухай.</p></div><div class="arch-heading-status"><span class="arch-total-badge">50 <small>ХАРВААЧ</small></span><span id="arch-connection" role="status">Автомат demo бэлэн</span></div></div>
+      <div class="archery-grid">
+        <div class="archery-visual">
+          <div class="viewer-bar arch-viewer-bar"><div class="viewer-title"><span class="live-flag"><span class="stream-dot"></span>TARGET VIEW</span><span>ХАЛХ СУР · 30 СУР</span></div><div class="arch-camera" role="group" aria-label="Харвааны харагдах өнцөг"><button type="button" data-archery-view="field" aria-pressed="true">Талбай</button><button type="button" data-archery-view="target" aria-pressed="false">Бай ойроос</button></div></div>
+          <div class="canvas-wrap field-wrap arch-stage">
+            <div id="archery-field" class="field-layer" role="img" aria-label="Халх сурын хана, харваач, сумны нисэлт ба онолт"></div>
+            <div class="arch-stage-hud"><span><small>ХАРВАХ ЗАЙ</small><b id="arch-distance">75 метр</b></span><span><small>САЛХИ</small><b id="arch-wind">—</b></span><span><small>ҮЕ</small><b id="arch-round">1 / 4</b></span></div>
+            <section id="arch-champion" class="arch-champion" hidden aria-label="Харвааны түрүү"><span>✦</span><p>DEMO ХАРВААНЫ ТҮРҮҮ</p><b></b><small></small></section>
+          </div>
+          <div class="archery-caption arch-last-shot"><div><span>СҮҮЛИЙН ХАРВАА</span><strong id="last-shot">СУМАА БЭЛДЭЖ БАЙНА</strong></div><b id="arch-last-name"></b></div>
+          <div class="arch-demo-timeline"><div><span id="arch-phase">Харваачид ээлжээрээ автоматаар харвана</span><b id="arch-completed">0 / 400</b></div><progress id="arch-progress" max="400" value="0" aria-label="Энэ ангиллын нийт 400 сумны явц"></progress><div><small>25 ХАРВААЧ · 4 ҮЕ · ТУС БҮР 16 СУМ</small><span>ОНОЛТ <b id="arch-total-hits">0</b></span></div></div>
+          <section class="arch-selected" id="arch-selected" hidden aria-label="Сонгосон харваачийн мэдээлэл">
+            <div class="arch-selected-top"><span class="arch-person-emblem" aria-hidden="true">🏹</span><div><small>ХАРВААЧИЙН МЭДЭЭЛЭЛ</small><h3 id="arch-selected-name"></h3><p id="arch-selected-title"></p></div><button type="button" id="arch-follow-current" hidden>Одоогийн харваач ↗</button></div>
+            <p id="arch-selected-home"></p><div class="arch-selected-stats"><span><small>ТӨРСӨН ОН</small><b id="arch-selected-born"></b></span><span><small>ТУРШЛАГА</small><b id="arch-selected-experience"></b></span><span><small>ОНОЛТ / СУМ</small><b id="arch-selected-score"></b></span></div><div id="arch-selected-rounds" class="arch-selected-rounds" aria-label="Үе тус бүрийн онолт"></div><small class="arch-profile-demo">Зохиомол сургалтын бүртгэл</small>
+          </section>
+        </div>
+        <aside class="archery-panel">
+          <div class="arch-panel-heading"><span class="micro-label">ХАЛХ СУР · ШУУД DEMO</span><h3>Цэц <em>мэргэн</em></h3></div>
+          <div class="arch-gender" role="group" aria-label="Харваачдын ангилал"><button type="button" data-gender="male" aria-pressed="true" class="active">Эрэгтэй · 25</button><button type="button" data-gender="female" aria-pressed="false">Эмэгтэй · 25</button></div>
+          <div class="arch-demo-controls"><button type="button" id="arch-pause" aria-pressed="false">Ⅱ Түр зогсоох</button><label>Хурд <select id="arch-speed" aria-label="Харвааны demo хурд"><option value="1">1×</option><option value="5" selected>5×</option><option value="10">10×</option></select></label><button type="button" id="reset-shots" hidden>↻ Шинэ demo</button></div>
+          <div class="arch-now"><small id="arch-current-label">ОДОО ХАРВАХ ХАРВААЧ</small><b id="arch-current">Бэлдэж байна…</b><div class="arch-arrows" id="arch-arrows" aria-label="Одоогийн харваачийн дөрвөн сум"></div></div>
+          <div class="arch-board-heading"><h4>Харваачдын эрэмбэ</h4><span id="archer-count">25 / 25</span></div>
+          <label class="arch-search"><span class="wt-sr-only">Харваач хайх</span><input id="arch-search" type="search" placeholder="Нэр, дугаар, нутаг, клуб…" autocomplete="off"/></label>
+          <ol id="arch-board" class="arch-board" aria-label="Харваачдын оноо ба дэлгэрэнгүй мэдээлэл"></ol>
+          <p class="arch-demo-note">50 зохиомол харваач · 25 эрэгтэй / 25 эмэгтэй. Харваач дээр дарж мэдээллийг үзнэ. Demo: 4 үе × 4 сум. Тэнцвэл бүртгэлийн дугаараар эрэмбэлнэ.</p>
+        </aside>
+      </div>
     </section>
     <section id="page-live" class="page sport-page" aria-labelledby="live-title">
       <div class="page-heading"><div><span class="micro-label"><span class="gold-star">✦</span> LIVE / ЭРИЙН ГУРВАН НААДАМ</span><h2 id="live-title">ШУУД <em>ДАМЖУУЛАЛТ</em><span class="heading-asterisk">✳</span></h2><p>Талбай дээрх барилдаан, уралдаан, харвааг нэг дор шууд дагаарай.</p></div><div class="demo-pill"><span class="stream-dot"></span> DEMO · SIMULATED BROADCAST</div></div>

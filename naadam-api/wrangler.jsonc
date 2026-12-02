@@ -16,6 +16,18 @@
       {
         "name": "NAADAM",
         "class_name": "NaadamRoom"
+      },
+      {
+        "name": "WRESTLING",
+        "class_name": "WrestlingArena"
+      },
+      {
+        "name": "RACING",
+        "class_name": "RacingArena"
+      },
+      {
+        "name": "ARCHERY",
+        "class_name": "ArcheryArena"
       }
     ]
   },
@@ -25,6 +37,18 @@
       "new_sqlite_classes": [
         "NaadamRoom"
       ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["WrestlingArena"]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": ["RacingArena"]
+    },
+    {
+      "tag": "v4",
+      "new_sqlite_classes": ["ArcheryArena"]
     }
   ],
   "observability": {

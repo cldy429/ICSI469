@@ -1,73 +1,120 @@
-export const WRESTLING_DURATION = 60;
-export const WRESTLING_BOUT_COUNT = 8;
-export const DEFAULT_WRESTLING_PAIR = [0, 1];
+// Deterministic camera-feed stand-in. The backend owns the tournament clock and outcomes.
+export const TOURNAMENT_SIZE = 512;
+export const ROUND_COUNT = 9;
+export const MAX_BOUTS = 16;
+export const RESULT_SECONDS = 2;
+export const ROUND_BREAK_SECONDS = 4;
 
-// The eight pairs stay in separate areas on the field. Coordinates are map percentages.
-const centers = [[12, 27], [37, 27], [63, 27], [88, 27], [12, 73], [37, 73], [63, 73], [88, 73]];
-const headings = [-.34, .42, -.26, .22, .30, -.38, .26, -.28];
-const turn = 2 * Math.PI;
-const winReaction = {event: 'win', levels: [5, 5, 4, 3, 2], chant: 'Далайцэрэн давсааан'};
-
-const crowdReactions = [
-  {at: 4, event: 'move', levels: [4, 4, 3, 2]},
-  {at: 11, ...winReaction},
-  {at: 23, event: 'move', levels: [3, 3, 2]},
-  {at: 36, event: 'move', levels: [4, 4, 3, 2]},
-  {at: 51, ...winReaction},
-];
-
-const crowdFrames = Array.from({length: WRESTLING_DURATION + 1}, (_, second) => {
-  const reaction = crowdReactions.find(({at, levels}) => second >= at && second < at + levels.length);
-  if (!reaction) return {level: 1, event: null};
-  const level = reaction.levels[second - reaction.at];
-  return {
-    level,
-    event: reaction.event,
-    ...(level === 5 && reaction.chant ? {chant: reaction.chant} : {}),
+function randomGenerator(seed) {
+  let value = seed >>> 0;
+  return () => {
+    value += 0x6D2B79F5;
+    let mixed = Math.imul(value ^ value >>> 15, 1 | value);
+    mixed ^= mixed + Math.imul(mixed ^ mixed >>> 7, 61 | mixed);
+    return ((mixed ^ mixed >>> 14) >>> 0) / 4294967296;
   };
-});
-
-export function wrestlingLineup(featuredPair) {
-  const size = WRESTLING_BOUT_COUNT * 2;
-  const start = Math.floor(featuredPair[0] / size) * size;
-  const wrestlerIds = Array.from({length: size}, (_, offset) => start + offset);
-  const others = wrestlerIds.filter(id => !featuredPair.includes(id));
-  return [featuredPair, ...Array.from({length: WRESTLING_BOUT_COUNT - 1}, (_, i) => others.slice(i * 2, i * 2 + 2))];
+}
+function shuffle(values, random) {
+  const copy = [...values];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const other = Math.floor(random() * (i + 1));
+    [copy[i], copy[other]] = [copy[other], copy[i]];
+  }
+  return copy;
 }
 
-const frames = Array.from({length: WRESTLING_DURATION + 1}, (_, second) => centers.map(([x, y], i) => {
-  const time = second / WRESTLING_DURATION;
-  const beat = (time * (3 + i % 2) + i / WRESTLING_BOUT_COUNT + .05) % 1;
-  const spacing = Math.cos(beat * turn);
-  const gap = 8.65 + 1.45 * spacing;
-  const angle = headings[i] + .14 * Math.sin(time * 4 * turn + i);
-  const cx = x + 1.7 * Math.sin(time * 3 * turn + i);
-  const cy = y + 2.5 * Math.sin(time * 2 * turn + i * 1.3);
-  const dx = Math.cos(angle) * gap / 2;
-  const dy = Math.sin(angle) * gap;
-  let phase = beat < .5 ? 'approach' : 'separate';
-  if (spacing < -.2) phase = 'grapple';
-  if (second === WRESTLING_DURATION) phase = 'finished';
+export function createTournament(seed, ids = Array.from({length: TOURNAMENT_SIZE}, (_, id) => id)) {
+  if (ids.length !== TOURNAMENT_SIZE || new Set(ids).size !== TOURNAMENT_SIZE
+    || ids.some(id => !Number.isInteger(id) || id < 0 || id >= TOURNAMENT_SIZE)) {
+    throw new Error('A tournament requires the 512 unique registered wrestler IDs');
+  }
+  const random = randomGenerator(seed);
+  const rounds = [], bouts = [];
+  let entrants = shuffle(ids, random), startsAt = 0;
+  for (let number = 1; number <= ROUND_COUNT; number++) {
+    const available = Array(MAX_BOUTS).fill(startsAt), roundBouts = [];
+    for (let index = 0; index < entrants.length / 2; index++) {
+      const slot = available.indexOf(Math.min(...available));
+      const pair = entrants.slice(index * 2, index * 2 + 2);
+      const start = available[slot], end = start + 6 + Math.floor(random() * 9);
+      const winner = pair[random() < .5 ? 0 : 1];
+      const bout = {
+        id: `r${number}-b${index + 1}`, round: number, slot, pair,
+        winner, loser: pair.find(id => id !== winner), start, end, clearAt: end + RESULT_SECONDS,
+        motion: random() * Math.PI * 2, heading: (random() - .5) * .8,
+      };
+      available[slot] = bout.clearAt + Math.floor(random() * 2);
+      roundBouts.push(bout);
+      bouts.push(bout);
+    }
+    const end = Math.max(...roundBouts.map(bout => bout.end));
+    const clearAt = end + RESULT_SECONDS;
+    rounds.push({number, entrants, bouts: roundBouts, start: startsAt, end, clearAt});
+    // The complete round is a barrier: no winner enters the next round early.
+    startsAt = clearAt + ROUND_BREAK_SECONDS;
+    entrants = shuffle(roundBouts.map(bout => bout.winner), random);
+  }
+  return {seed, rounds, bouts, duration: rounds.at(-1).clearAt, champion: entrants[0]};
+}
 
+function positionPacket(bout, second) {
+  const elapsed = second - bout.start, duration = bout.end - bout.start;
+  const finished = second >= bout.end;
+  const column = bout.slot % 4, row = Math.floor(bout.slot / 4);
+  // The shorter outside rows stay inside the oval grass boundary.
+  const columns = row === 0 || row === 3 ? [22, 41, 59, 78] : [12, 37, 63, 88];
+  const cx = columns[column] + .65 * Math.sin(elapsed * .34 + bout.motion);
+  const cy = [14, 38, 62, 86][row] + .85 * Math.cos(elapsed * .3 + bout.motion);
+  const angle = bout.heading + .08 * Math.sin(elapsed * .4 + bout.motion);
+  const gap = 6 + .5 * Math.cos(elapsed * .6 + bout.motion);
+  const progress = elapsed / duration;
+  const phase = finished ? 'finished' : progress < .18 ? 'approach'
+    : Math.sin(elapsed * .7 + bout.motion) > -.45 ? 'grapple' : 'separate';
   return {
-    phase,
-    positions: [-1, 1].map(side => ({
-      x: Math.round((cx + side * dx) * 10) / 10,
-      y: Math.round((cy + side * dy) * 10) / 10,
-    })),
+    id: bout.id, round: bout.round, slot: bout.slot, phase,
+    startedAt: bout.start, endedAt: finished ? bout.end : null,
+    winner: finished ? bout.winner : null, loser: finished ? bout.loser : null,
+    wrestlers: bout.pair.map((id, side) => {
+      const direction = side === 0 ? -1 : 1;
+      return {
+        id, state: finished ? id === bout.winner ? 'winner' : 'fallen' : 'wrestling',
+        x: Math.round((cx + direction * Math.cos(angle) * gap / 2) * 10) / 10,
+        y: Math.round((cy + direction * Math.sin(angle) * gap) * 10) / 10,
+      };
+    }),
   };
-}));
+}
+const resultPacket = bout => ({id: bout.id, round: bout.round, winner: bout.winner, loser: bout.loser, endedAt: bout.end});
 
-export function wrestlingPacket(lineup, second) {
+export function tournamentPacket(plan, elapsedSecond, since = elapsedSecond) {
+  const second = Math.max(0, Math.min(plan.duration, Math.floor(elapsedSecond)));
+  const round = [...plan.rounds].reverse().find(round => round.start <= second) ?? plan.rounds[0];
+  const results = plan.bouts.filter(bout => bout.end <= second).sort((a, b) => a.end - b.end || a.id.localeCompare(b.id));
+  const finished = second >= plan.duration;
+  const bouts = finished ? [] : round.bouts.filter(bout => bout.start <= second && second < bout.clearAt)
+    .map(bout => positionPacket(bout, second)).sort((a, b) => a.slot - b.slot);
+  const recent = results.at(-1), sinceWin = recent ? second - recent.end : Infinity;
+  const winLevels = [5, 5, 4, 3, 2];
+  const crowd = sinceWin < winLevels.length
+    ? {level: winLevels[sinceWin], event: 'win', winner: recent.winner}
+    : bouts.some(bout => bout.phase === 'grapple') && second % 7 < 2
+      ? {level: 3, event: 'move'} : {level: 1, event: null};
   return {
-    type: 'wrestling',
-    demo: true,
-    second,
-    duration: WRESTLING_DURATION,
-    crowd: {...crowdFrames[second]},
-    bouts: frames[second].map(({phase, positions}, i) => ({
-      phase,
-      wrestlers: lineup[i].map((id, j) => ({id, ...positions[j]})),
-    })),
+    type: 'wrestling', schemaVersion: 2, source: 'simulation', demo: true,
+    second, duration: plan.duration, round: round.number, roundCount: ROUND_COUNT,
+    status: finished ? 'finished' : second >= round.end ? 'round-break' : 'running',
+    totalWrestlers: TOURNAMENT_SIZE, maxBouts: MAX_BOUTS, totalBouts: TOURNAMENT_SIZE - 1,
+    completedBouts: results.length, remainingWrestlers: TOURNAMENT_SIZE - results.length,
+    activeBouts: bouts.filter(bout => bout.phase !== 'finished').length,
+    roundCompleted: round.bouts.filter(bout => bout.end <= second).length,
+    roundTotal: round.bouts.length,
+    waitingBouts: round.bouts.filter(bout => bout.start > second).length,
+    nextRoundAt: round.number < ROUND_COUNT ? plan.rounds[round.number].start : null,
+    champion: finished ? plan.champion : null,
+    rounds: plan.rounds.map(item => ({number: item.number, entrants: item.entrants.length,
+      total: item.bouts.length, completed: item.bouts.filter(bout => bout.end <= second).length,
+      status: second < item.start ? 'pending' : second >= item.clearAt ? 'finished' : 'current'})),
+    bouts, crowd, recentResults: results.slice(-16).reverse().map(resultPacket),
+    events: results.filter(bout => bout.end > since).map(resultPacket),
   };
 }

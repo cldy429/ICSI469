@@ -3,17 +3,11 @@ import {json, readJson, streamEvents} from './responses.js';
 
 const TOPICS = new Set(['home', 'wrestling', 'racing', 'archery', 'live']);
 const clean = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
-const seedRacers = () => ['Хээр', 'Зээрд', 'Хул', 'Халиун', 'Хар', 'Бор'].map((name, i) => ({
-  name, progress: 14 + (i * 5) % 9 - i * .4, speed: 47 + (i * 7) % 13,
-}));
-
-// A single room coordinates the race and fan comments for all connected viewers.
+// Fan comments and subscriptions stay in their original durable room.
 export class NaadamRoom extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.clients = new Set();
-    this.racers = seedRacers();
-    this.tick = 0;
     ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS comments (
         sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -112,37 +106,16 @@ export class NaadamRoom extends DurableObject {
     return json({ok: true, plan, demo: true}, existing ? 200 : 201);
   }
 
-  racePacket() {
-    return {type: 'race', demo: true, simulation: true, generatedAt: new Date().toISOString(), horses: this.racers};
-  }
-
   events() {
     return streamEvents(send => {
       this.clients.add(send);
-      send(this.racePacket());
-      if (!this.timer) this.timer = setInterval(() => this.advanceRace(), 1200);
+      send({type: 'connected', demo: true});
+      if (!this.timer) this.timer = setInterval(() => this.broadcast({type: 'ping'}), 20000);
       return () => {
         this.clients.delete(send);
-        if (this.clients.size === 0) {
-          clearInterval(this.timer);
-          this.timer = null;
-        }
+        if (!this.clients.size) { clearInterval(this.timer); this.timer = null; }
       };
     });
-  }
-
-  advanceRace() {
-    this.tick++;
-    this.racers = this.racers.map((horse, i) => ({
-      ...horse,
-      progress: Math.min(100, horse.progress + (horse.speed / 3.6) / 18000 * 100 * 1.2 * (9.8 + Math.sin(this.tick * .25 + i) * .7)),
-      speed: Math.max(35, Math.min(69, horse.speed + Math.sin(this.tick * .37 + i) * .85)),
-    }));
-    if (this.racers.every(horse => horse.progress >= 100)) {
-      this.tick = 0;
-      this.racers = seedRacers();
-    }
-    this.broadcast(this.racePacket());
   }
 
   broadcast(packet) {

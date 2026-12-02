@@ -1,2 +1,5 @@
 # Viewer comments and subscription sign-ups written by server/server.mjs
 server/data/
+
+# macOS folder metadata
+.DS_Store

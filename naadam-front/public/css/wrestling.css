@@ -202,6 +202,45 @@
 .wt-rank-legend { grid-area: 2 / 1; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin: 0; padding: 0 8px; color: #e2e9e3; list-style: none; font-size: 11px; }
 .wt-rank-legend li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .wt-rank-legend .wt-rank-mark { font-size: 13px; }
+.wt-tournament-hud { grid-area: 1 / 1; align-self: start; justify-self: end; z-index: 2; width: min(288px, 58%); margin: 8px var(--wt-panel-inset); padding: 8px 10px; border: 1px solid var(--wt-line); border-radius: 10px; background: #101f24ed; color: #e5eee7; font-size: 11px; }
+.wt-hud-heading, .wt-hud-counts, .wt-hud-controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wt-hud-heading b { color: var(--wt-gold); font-size: 14px; }
+#wt-connection { font-size: 9px; color: #9accb2; }
+.wt-hud-counts { margin: 4px 0; color: #acbfbb; }
+.wt-hud-counts b { color: #f8f2dc; font-variant-numeric: tabular-nums; }
+.wt-hud-controls select { background: #233b3a; color: #fff3ce; border: 1px solid #53685b; border-radius: 5px; padding: 2px 4px; font-size: 11px; }
+.wt-hud-controls button { background: transparent; color: var(--wt-gold); padding: 3px 5px; border: 1px solid var(--wt-line); border-radius: 5px; }
+.wt-tournament-hud #wt-progress { display: block; width: 100%; margin-top: 6px; }
+.wt-marker.wt-winner .wt-token { stroke: #fff2a5; stroke-width: 4; filter: drop-shadow(0 0 5px #ffce58); }
+.wt-marker.wt-fallen .wt-token { stroke: #879590; stroke-dasharray: 3 3; }
+.wt-marker.wt-fallen .wt-figure { opacity: .55; }
+.wt-marker.wt-fallen .wt-name { fill: #aebcb6; text-decoration: line-through; }
+.wt-bout[data-phase="finished"] .wt-link { stroke-opacity: .35; }
+[data-connection="reconnecting"] .wt-bouts { opacity: .6; }
+.wt-champion { grid-area: 1 / 1; align-self: center; justify-self: center; z-index: 2; display: grid; justify-items: center; gap: 8px; max-width: 85%; padding: 22px 32px; color: #fff1b4; border: 1px solid #b79750; border-radius: 18px; background: #102a27eb; box-shadow: 0 0 60px #f5c65b25; text-align: center; }
+.wt-champion[hidden] { display: none; }
+.wt-champion > span { font-size: 44px; }
+.wt-champion p { font-size: 11px; letter-spacing: .08em; margin: 0; }
+.wt-champion button { background: transparent; border: 0; font: inherit; font-size: clamp(20px, 3vw, 32px); color: inherit; cursor: pointer; }
+.wt-champion small { color: #b7c6b9; }
+.wt-tournament-panel { margin-top: 24px; padding: clamp(14px, 3vw, 28px); border: 1px solid var(--line); border-radius: 16px; background: var(--navy2); }
+.wt-marker.wt-followed .wt-token { stroke: #fff; stroke-width: 4; }
+.wt-tournament-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.wt-tournament-heading h3 { margin: 5px 0; font-size: 19px; }
+.wt-tournament-heading > span, #wt-summary { font-size: 12px; color: var(--muted); }
+.wt-tournament-heading button { background: transparent; border: 0; font-size: 12px; color: var(--gold); cursor: pointer; }
+.wt-rounds { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0 24px; }
+.wt-rounds button { background: transparent; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; cursor: pointer; }
+.wt-rounds button[data-status="current"], .wt-rounds button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); background: #c49a4714; }
+.wt-rounds button[data-status="finished"] { color: #8cc5a0; }
+.wt-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 0; font-size: 12px; }
+.wt-results li { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: #ffffff04; }
+.wt-results li > span { font-size: 10px; color: var(--muted); }
+.wt-results button { background: transparent; border: 0; padding: 0; font: inherit; text-align: left; color: var(--muted); cursor: pointer; }
+.wt-results button.wt-result-winner { color: var(--goldLight); font-weight: 700; }
+.wt-rounds button:hover, .wt-results button:hover, .wt-champion button:hover { color: var(--goldLight); }
+.wt-rounds button:focus-visible, .wt-results button:focus-visible, .wt-champion button:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 620px) { .wt-tournament-hud { width: 56%; padding: 7px 8px; } .wt-hud-heading b { font-size: 12px; } .wt-hud-counts { font-size: 10px; } .wt-results { grid-template-columns: 1fr; } .wt-tournament-heading { align-items: flex-start; } }
 .wrestling-bracket { margin-top: 32px; }
 .wrestling-bracket .bracket-foot strong { color: var(--goldLight); }
 

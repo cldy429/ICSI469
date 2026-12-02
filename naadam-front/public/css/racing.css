@@ -1,0 +1,125 @@
+/* Race map and 100-horse telemetry. The course is a schematic demo map. */
+#page-racing { padding-top: 30px; }
+.race-heading { margin-bottom: 25px; align-items: center; }
+.race-heading h2 { font-size: clamp(36px, 4.2vw, 64px); margin: 8px 0; letter-spacing: -.04em; }
+.race-heading p { font-size: 13px; }
+.race-heading-status { display: flex; align-items: center; gap: 20px; }
+.race-total-badge { display: flex; align-items: baseline; gap: 7px; color: var(--goldLight); font-size: 32px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.race-total-badge small { font-size: 10px; letter-spacing: .14em; }
+#race-stream-state { font-size: 10px; color: var(--muted); }
+#race-stream-state::before { content: ''; display: inline-block; width: 6px; height: 6px; background: #b69f67; border-radius: 50%; margin-right: 7px; }
+#race-stream-state[data-state="connected"]::before { background: #85d7b2; box-shadow: 0 0 10px #85d7b266; }
+.racing-grid { grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+.race-main, .racing-aside { overflow: hidden; border-radius: 16px; background: #102a32; }
+.race-main .viewer-bar { height: 62px; padding: 0 20px; background: #0c252b; }
+.race-main .viewer-title { gap: 8px; flex-direction: column; align-items: start; letter-spacing: .12em; }
+.race-main .viewer-title > span:last-child { font-size: 8px; color: #8aa49a; }
+.race-main .viewer-control { border-radius: 7px; font-size: 10px; }
+.race-map-wrap { height: clamp(460px, 56vw, 620px); background: #243e33; isolation: isolate; }
+.race-map-wrap .field-layer { position: absolute; inset: 0; }
+.race-map-hud { position: absolute; z-index: 3; top: 18px; left: 20px; display: flex; gap: 24px; padding: 10px 14px; border: 1px solid #b7c2a733; border-radius: 9px; background: #152d28dd; pointer-events: none; }
+.race-map-hud span { display: grid; gap: 5px; }
+.race-map-hud small { font-size: 7px; letter-spacing: .16em; color: #9cac99; }
+.race-map-hud b { font-size: 12px; color: #efdfb9; font-variant-numeric: tabular-nums; }
+.race-map-legend { position: absolute; z-index: 3; bottom: 16px; right: 20px; left: 20px; display: flex; gap: 15px; align-items: center; color: #c3cdb8; font-size: 8px; pointer-events: none; }
+.race-map-legend span { display: flex; gap: 6px; align-items: center; }
+.race-map-legend i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #c6d0b6; }
+.race-map-legend .race-key-lead { background: #f4cf82; }
+.race-map-legend .race-key-selected { background: #f3e7c4; box-shadow: 0 0 0 3px #e0524a; }
+.race-map-legend small { margin-left: auto; font-size: 8px; letter-spacing: .12em; color: #9db09b; }
+.race-main .race-timeline { padding: 18px 22px; background: #10282c; border-top: 1px solid #899f7a33; }
+.race-timeline .timeline-top { font-size: 8px; letter-spacing: .07em; }
+.race-timeline .timeline-top strong { font-size: 11px; }
+.race-timeline .track-progress { margin: 18px 0 12px; height: 3px; background: #314744; }
+.race-timeline .track-fill { background: linear-gradient(90deg, #7baf91, #e6c780); transition: width 1s linear; }
+.race-timeline .timeline-foot { font-size: 8px; letter-spacing: 0; }
+.racing-aside { padding: 22px 18px; }
+.racing-aside .aside-top { padding-bottom: 18px; }
+.racing-aside .age-tabs { margin-top: 13px; gap: 5px; }
+.racing-aside .age-tab { border-radius: 7px; font-size: 10px; min-width: 65px; }
+.racing-aside .aside-heading { margin: 20px 0 16px; }
+.racing-aside .aside-heading h3 { font-family: var(--sans); font-size: 17px; }
+.race-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
+.race-search label { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.race-search input, .race-search select { min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: #0b232c; color: #d9e1d3; font: inherit; font-size: 10px; padding: 11px 8px; }
+.race-search input::placeholder { color: #81978d; }
+.race-search input:focus, .race-search select:focus { outline: 2px solid var(--gold); outline-offset: 2px; }
+.race-search-count { font-size: 8px; color: var(--muted); margin: 10px 0 14px; line-height: 1.6; }
+.racing-aside .leaderboard { display: flex; flex-direction: column; gap: 4px; max-height: 510px; min-height: 170px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #567569 #102a32; padding-right: 2px; overscroll-behavior: contain; }
+.racing-aside .leader-row { grid-template-columns: 22px 29px minmax(0, 1fr) auto; gap: 7px; min-height: 54px; flex-shrink: 0; border: 1px solid transparent; border-radius: 8px; padding: 8px 5px; }
+.racing-aside .leader-row.selected { background: #bdb27913; border-color: #c7ad6c77; }
+.racing-aside .leader-row:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.racing-aside .leader-rank { font: 700 12px var(--sans); color: #8fa79a; }
+.racing-aside .podium-rank .leader-rank { color: #edce8a; }
+.racing-aside .horse-dot { width: 27px; height: 27px; font: 700 10px var(--sans); color: #fff; text-shadow: 0 1px 2px #14241c; border: 1px solid #ffffff36; }
+.racing-aside .leader-name b { font-size: 10px; color: #e0e7db; }
+.racing-aside .leader-name small { font-size: 8px; color: #8ca499; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.racing-aside .leader-value { display: grid; gap: 3px; font-size: 10px; text-align: right; color: #e3d3af; }
+.racing-aside .leader-value small { color: #8ca499; font-size: 7px; font-weight: 400; }
+.racing-aside .aside-footer { margin-top: 16px; padding-top: 16px; }
+.racing-aside .aside-footer b { font-size: 15px; }
+.racing-aside .aside-footer small { font-size: 8px; }
+.race-empty { font-size: 12px; color: var(--muted); line-height: 1.7; }
+.race-selected { display: grid; grid-template-columns: 1fr auto; gap: 18px; padding: 20px 22px; border-top: 1px solid var(--line); }
+.race-selected[hidden] { display: none; }
+.race-selected-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.race-horse-emblem { flex-shrink: 0; width: 45px; height: 45px; display: grid; place-items: center; border-radius: 12px; background: var(--selected-color); color: #fff5dc; font-size: 30px; }
+.race-selected-title small { color: #91a99b; font-size: 7px; letter-spacing: .12em; }
+.race-selected-title h3 { font: 700 15px var(--sans); margin: 5px 0; color: #eee0bd; }
+.race-selected-title p { margin: 0; color: #91a99b; font-size: 9px; }
+.race-selected-stats { display: flex; gap: 22px; align-items: center; }
+.race-selected-stats > span { display: grid; gap: 8px; }
+.race-selected-stats small { font-size: 7px; color: #91a99b; letter-spacing: .08em; }
+.race-selected-stats b { font-size: 11px; color: #e4ddbf; font-variant-numeric: tabular-nums; }
+.race-selected-people { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 24px; padding-top: 12px; border-top: 1px solid #bed0ac14; color: #91a99b; font-size: 9px; }
+.race-selected-people b { margin-left: 7px; color: #cbd5c5; font-weight: 500; }
+.race-selected-people small { margin-left: auto; font-size: 8px; }
+.rf-contours { fill: none; stroke: #bdc39d; stroke-width: .8; opacity: .14; }
+.rf-grass { fill: none; stroke: #8fa376; stroke-width: 1.4; opacity: .28; }
+.rf-place { fill: #bdc9a6; font-size: 9px; letter-spacing: .22em; opacity: .4; }
+.rf-route-shadow { fill: none; stroke: #10251d; stroke-width: 50; opacity: .4; }
+.rf-route-edge { fill: none; stroke: #92a17a; stroke-width: 40; opacity: .55; }
+.rf-route { fill: none; stroke: #c0ad78; stroke-width: 32; opacity: .85; }
+.rf-route-dash { fill: none; stroke: #e2d2a1; stroke-width: 1; stroke-dasharray: 3 8; opacity: .6; }
+.rf-progress { fill: none; stroke: #ffe1a0; stroke-width: 2.4; opacity: .8; }
+.rf-checkpoint circle { fill: #153127; stroke: #c8b97d; stroke-width: 1; opacity: .6; }
+.rf-checkpoint path { stroke: #d1c08c; stroke-width: 1; }
+.rf-checkpoint rect { fill: #142e2a; stroke: #839575; stroke-width: .8; }
+.rf-checkpoint text { fill: #e6d8ae; font-size: 10px; font-weight: 600; text-anchor: middle; }
+.rf-gate-label { fill: #e5d5a5; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-anchor: middle; }
+.rf-finish-label { fill: #193328; }
+.rf-compass circle { fill: #17302a; stroke: #c5c598; stroke-width: 1; opacity: .6; }
+.rf-compass path { fill: #d6c18e; }
+.rf-compass text { fill: #c4cbab; font-size: 10px; text-anchor: middle; }
+.rf-scale path { fill: none; stroke: #becaaa; }
+.rf-scale text { fill: #becaaa; font-size: 10px; }
+.rf-selected-trail { fill: none; stroke: #f26b59; stroke-width: 4; stroke-linecap: round; opacity: .8; }
+.race .rf-dot { transition: transform 1s linear; }
+.race .rf-hit { fill: transparent; stroke: none; }
+.race .rf-body { fill: var(--horse-color); stroke: #f2ead1; stroke-width: .9; }
+.race .rf-dot.lead .rf-body { fill: #e9c576; stroke: #59482f; stroke-width: 1.2; }
+.race .rf-dot.selected .rf-body { fill: #f06551; stroke: #fff2c8; stroke-width: 2; }
+.race .rf-num { opacity: 0; font-size: 9px; stroke-width: 3px; stroke: #173229; fill: #f5e4b6; }
+.race .rf-dot.lead .rf-num { opacity: 1; }
+.race .rf-tag { opacity: 0; }
+.race .rf-tag rect { fill: #142c28; stroke: #bca878; stroke-width: .8; opacity: 1; }
+.race .rf-tag text { font-size: 10px; fill: #f5e3b8; }
+.race .rf-dot.selected .rf-tag rect { fill: #f06551; stroke: #ffe2ab; }
+.race .rf-dot.selected .rf-tag text { fill: #fff9df; }
+.race .rf-dot.selected .rf-num { opacity: 0; }
+.race .rf-dot:hover .rf-tag, .race .rf-dot:focus-visible .rf-tag, .race .rf-dot.selected .rf-tag { opacity: 1; }
+.race .rf-dot:focus-visible .rf-body { stroke: #fff; stroke-width: 3; }
+.lv-score .lv-race-list { max-height: 480px; overflow-y: auto; }
+#lv-live-field:has(.race) { background: #243e33; }
+html[data-theme="light"] .race-main, html[data-theme="light"] .racing-aside { background: #fbf7ed; }
+html[data-theme="light"] .race-selected { background: #f5f0e5; }
+html[data-theme="light"] .race-selected-title h3, html[data-theme="light"] .race-selected-stats b, html[data-theme="light"] .race-selected-people b { color: #3e4c39; }
+html[data-theme="light"] .race-selected-title p, html[data-theme="light"] .race-selected small, html[data-theme="light"] .race-selected-people { color: #6d7967; }
+html[data-theme="light"] .race-search input, html[data-theme="light"] .race-search select { background: #f3efdf; color: #3d4d3c; }
+html[data-theme="light"] .racing-aside .leader-name b { color: #334939; }
+html[data-theme="light"] .racing-aside .leader-value { color: #6b4d23; }
+html[data-theme="light"] .racing-aside .podium-rank .leader-rank { color: #946d29; }
+@media (min-width: 1700px) { .race-map-wrap { height: 700px; } }
+@media (max-width: 1100px) { .racing-grid { grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; } .race-selected { grid-template-columns: 1fr; } .race-selected-stats { justify-content: space-between; } .race-selected-people { gap: 10px; } .race-selected-people small { width: 100%; margin-left: 0; } .race-map-wrap { height: 500px; } .race-heading-status { gap: 12px; } }
+@media (max-width: 850px) { .racing-grid { grid-template-columns: 1fr; } .race-map-wrap { height: 500px; } .racing-aside .leaderboard { max-height: 380px; } .race-selected { grid-template-columns: 1fr auto; } .race-selected-people small { width: auto; margin-left: auto; } .race-selected-stats { gap: 18px; } }
+@media (max-width: 530px) { #page-racing { padding-top: 24px; } .race-heading { flex-direction: row; align-items: center; gap: 12px; margin-bottom: 20px; } .race-heading .micro-label { font-size: 8px; } .race-heading h2 { font-size: 37px; } .race-heading p { font-size: 10px; } .race-heading-status { flex-direction: column; align-items: end; gap: 5px; } .race-total-badge { font-size: 26px; } .race-total-badge small { font-size: 8px; } #race-stream-state { font-size: 8px; max-width: 100px; text-align: right; line-height: 1.5; } .race-main .viewer-bar { padding: 0 13px; height: 60px; } .race-main .viewer-title { font-size: 8px; } .race-main .viewer-title > span:last-child { font-size: 7px; } .race-map-wrap { height: 340px; } .race-map-hud { top: 13px; left: 13px; gap: 24px; padding: 8px 10px; } .race-map-hud b { font-size: 10px; } .race-map-legend { left: 13px; right: 13px; bottom: 13px; gap: 12px; font-size: 7px; } .race-map-legend small { font-size: 6px; } .race-main .race-timeline { padding: 16px 14px; } .race-timeline .timeline-top { font-size: 7px; } .race-timeline .timeline-top strong { font-size: 9px; } .race-selected { grid-template-columns: 1fr; padding: 17px 14px; gap: 15px; } .race-selected-stats { justify-content: space-between; } .race-selected-title h3 { font-size: 14px; } .race-selected-people { gap: 10px 15px; } .race-selected-people small { width: 100%; margin-left: 0; } .racing-aside { padding: 20px 15px; } }

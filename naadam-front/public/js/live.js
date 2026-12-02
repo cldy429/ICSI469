@@ -1,9 +1,9 @@
 // NAADAM live — бодит зураг, бөхийн профайл + давах магадлал, ялагчийн баяр,
 // дуу, барианы самбар, наадмын талбай дээрх цэгүүд, Live хуудас, үзэгчдийн сэтгэгдэл, subscription.
 // app.js-ийн 'naadam:*' үйл явдлуудыг сонсож ажиллана.
-import {PHOTOS, WRESTLING_RANKS, rating, winChance, SOURCES} from './data.js';
+import {PHOTOS, WRESTLING_RANKS, rating, SOURCES} from './data.js';
 import {LEGENDS, NAADAM_2026, getWrestler, cachedWrestler, prefetchWrestlers} from './wrestlers.js';
-import {WrestlingField, RaceField, ArcheryField, fighterStates, setFieldLabels} from './field.js';
+import {WrestlingTrackingField, RaceField, ArcheryField, setFieldLabels} from './field.js';
 import {WrestlingTracker} from './wrestling.js';
 import {mergeComments, visibleComments} from './comments.js';
 
@@ -444,11 +444,10 @@ async function loadComments() {
 /* ---------------- Sport pages: photo banners + field views ---------------- */
 const PAGES = {
   wrestling: {},
-  racing: {banner: PHOTOS.racers, mn: 'Хүүхэд унаачид, хурдан хүлгүүд — тал нутгийн хийморь.', en: 'Young riders and swift horses of the steppe.'},
-  archery: {banner: PHOTOS.archery, mn: 'Мэргэн харваачид — "Уухай!" дуудлагын дор.', en: 'Master archers — to the call of "Uukhai!".'},
+  racing: {},
+  archery: {},
 };
 const fields = {};
-const wrestlerOpts = onPick => ({colors: AVATAR_COLORS, initials: i => initials(LEGENDS[i]), name: i => legendName(LEGENDS[i]), onPick});
 const pickRacer = i => window.naadamApp?.selectRacer(i);
 function buildSportPages() {
   for (const [page, cfg] of Object.entries(PAGES)) {
@@ -468,39 +467,9 @@ function buildSportPages() {
   if (rf) { fields.race = new RaceField(rf, {onPick: pickRacer}); if (last('race')) fields.race.update(last('race')); }
   const af = $('#archery-field');
   if (af) { fields.archery = new ArcheryField(af); fields.archery.update(last('archery')); }
-  renderMatchup();
 }
 
-/* ---------------- Wrestling: matchup, probability, profile, celebration ---------------- */
-function currentPair() { return last('bracket')?.next || [0, 1]; }
-function renderMatchup() {
-  const section = $('#page-wrestling'); if (!section) return;
-  const [a, b] = currentPair();
-  const done = last('bracket') && !last('bracket').next;
-  let card = $('.lv-matchup', section);
-  if (!card) { card = el('<div class="lv-matchup"></div>'); $('.bracket-panel', section)?.append(card); }
-  if (done) {
-    const champ = last('bracket').winners[6];
-    card.innerHTML = `<div class="lv-matchup-top"><span>${t('ТЭМЦЭЭНИЙ АВАРГА', 'CHAMPION')}</span></div>
-      <button type="button" class="lv-side" data-profile="${champ}">${avatar(champ)}<span><b>${esc(legendName(LEGENDS[champ]))}</b><small>${t('Бүх барилдаанд давлаа 🏆', 'Won every bout 🏆')}</small></span></button>`;
-  } else {
-    const p = winChance(LEGENDS[a], LEGENDS[b]);
-    card.innerHTML = `<div class="lv-matchup-top"><span>${t('ДАРААГИЙН БАРИЛДААН · ДАВАХ МАГАДЛАЛ', 'NEXT BOUT · WIN CHANCE')}</span><small>${(last('bracket')?.step || 0) + 1} / 7</small></div>
-      <div class="lv-sides">
-        <button type="button" class="lv-side" data-profile="${a}">${avatar(a)}<span><b>${esc(legendName(LEGENDS[a]))}</b><small>${LEGENDS[a].wins} ${t('түрүү', 'titles')}</small></span></button>
-        <span class="lv-vs-big">VS</span>
-        <button type="button" class="lv-side right" data-profile="${b}">${avatar(b)}<span><b>${esc(legendName(LEGENDS[b]))}</b><small>${LEGENDS[b].wins} ${t('түрүү', 'titles')}</small></span></button>
-      </div>
-      <div class="lv-prob"><div class="lv-prob-bar"><i style="width:50%"></i><i style="width:50%"></i></div>
-        <div class="lv-prob-nums"><span data-count="${Math.round(p * 100)}">50%</span><span data-count="${Math.round((1 - p) * 100)}">50%</span></div></div>
-      <p class="lv-prob-note">※ ${t('Магадлалыг түрүү, үзүүрийн тоогоор тооцсон уран зөгнөлт симуляц. Өөр өөр үеийн аваргуудыг уулзуулсан тул бодит үр дүн биш.', 'A fantasy simulation based on titles and runner-up finishes across different eras — not a real result.')}</p>`;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      const bars = $$('.lv-prob-bar i', card); bars[0].style.width = p * 100 + '%'; bars[1].style.width = (1 - p) * 100 + '%';
-      $$('[data-count]', card).forEach(n => countUp(n, +n.dataset.count, '%'));
-    }));
-  }
-  $$('[data-profile]', card).forEach(x => x.addEventListener('click', () => openProfile(+x.dataset.profile)));
-}
+/* ---------------- Wrestling profiles ---------------- */
 function countUp(node, to, suffix = '') {
   const from = parseInt(node.textContent) || 0, start = performance.now(), dur = reduced ? 1 : 900;
   const step = now => { const k = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - k, 3); node.textContent = Math.round(from + (to - from) * e) + suffix; if (k < 1) requestAnimationFrame(step); };
@@ -575,8 +544,8 @@ async function openProfile(i) {
 
 function renderProfile(i) {
   const l = cachedWrestler(i); if (!l) return;
-  const [a, b] = currentPair(), inNext = last('bracket')?.next && (i === a || i === b);
-  const opp = i === a ? b : a, chance = inNext ? winChance(l, LEGENDS[opp]) : null;
+  const activeBout = wrestlingTracker.packet?.bouts.find(bout => bout.phase !== 'finished' && bout.wrestlers.some(w => w.id === i));
+  const opp = activeBout?.wrestlers.find(w => w.id !== i)?.id, inNext = Boolean(activeBout), chance = inNext ? .5 : null;
   const pathHtml = (l.path || []).map(([level, year, mn, en]) => `<li class="lv-step ${level}"><i></i><span><b>${esc(t(mn, en))}</b><small>${year ?? '—'} · ${t({sum: 'Сумын', aimag: 'Аймгийн', state: 'Улсын'}[level], {sum: 'Sum', aimag: 'Aimag', state: 'State'}[level])} ${t('наадам', 'Naadam')}</small></span></li>`).join('');
   const node = el(`<div class="lv-drawer-wrap" role="dialog" aria-modal="true" aria-label="${esc(legendName(l))}" data-wrestler-id="${i}" data-profile-state="ready">
     <div class="lv-backdrop"></div>
@@ -605,10 +574,10 @@ function renderProfile(i) {
         <div><h4>${t('СУМ, АЙМГИЙН НААДАМ', 'SUM & AIMAG NAADAM')}</h4><p>${esc(t(l.local.mn, l.local.en))}</p></div>
         <div><h4>${t('ОНЦЛОХ', 'HIGHLIGHT')}</h4><p>${esc(l.note[lang()])}</p></div>
         <div><h4>${t('ШАГНАЛ, БУСАД АМЖИЛТ', 'AWARDS & MORE')}</h4><p>${esc(t(l.awards.mn, l.awards.en))}</p></div>
-        ${inNext ? `<div><h4>${t('ДАРААГИЙН БАРИЛДААН', 'NEXT BOUT')}</h4><p>${t('Өрсөлдөгч', 'Opponent')}: <b>${esc(legendName(LEGENDS[opp]))}</b></p>
+        ${inNext ? `<div><h4>${t('ОДООГИЙН БАРИЛДААН', 'CURRENT BOUT')}</h4><p>${t('Өрсөлдөгч', 'Opponent')}: <b>${esc(legendName(getWrestler(opp)))}</b></p>
           <div class="lv-prob"><div class="lv-prob-bar"><i style="width:0"></i><i style="width:100%"></i></div><div class="lv-prob-nums"><span>${t('Давах', 'Win')} <b data-count="${Math.round(chance * 100)}">0</b>%</span><span></span></div></div>
           <p class="lv-prob-note">※ ${t('Магадлал нь симуляц', 'Win chance is a simulation')}</p></div>` : ''}
-        ${i < 8 ? `<button type="button" class="lv-btn red lv-watch" data-live="${i}"><i></i>${t('Live үзэх', 'Watch live')} →</button>` : ''}
+        <button type="button" class="lv-btn red lv-watch" data-live="${i}"><i></i>${t('Live үзэх', 'Watch live')} →</button>
         ${l.wiki ? `<p class="lv-src">${t('Эх сурвалж', 'Source')}: <a href="${l.wiki}" target="_blank" rel="noopener">${t('Википедиа', 'Wikipedia (mn)')} — ${esc(l.full)}</a> · <a href="${SOURCES.wrestling}" target="_blank" rel="noopener">Wikipedia — Mongolian wrestling</a></p>` : ''}
       </div>
     </aside>
@@ -623,75 +592,11 @@ function renderProfile(i) {
   sound.tone(520, .08);
 }
 
-const EAGLE_SVG = `<svg class="lv-eagle" viewBox="0 0 320 260" aria-hidden="true">
-  <defs><linearGradient id="lvg" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f4dba4"/><stop offset="1" stop-color="#c99441"/></linearGradient></defs>
-  <g fill="url(#lvg)">
-    <path class="wing l" d="M150 112 C110 90 70 70 18 86 C40 92 52 98 60 104 C42 106 30 112 22 122 C46 118 64 120 80 124 C66 130 58 138 54 148 C80 136 110 130 146 132Z"/>
-    <path class="wing r" d="M170 112 C210 90 250 70 302 86 C280 92 268 98 260 104 C278 106 290 112 298 122 C274 118 256 120 240 124 C254 130 262 138 266 148 C240 136 210 130 174 132Z"/>
-    <circle cx="160" cy="70" r="17"/>
-    <path d="M142 96 Q160 88 178 96 L184 150 Q172 160 160 158 Q148 160 136 150Z"/>
-    <path d="M138 150 L178 150 L184 176 L136 176Z" fill="#e0524a"/>
-    <path d="M138 176 L156 176 L150 236 L134 236Z"/><path d="M164 176 L182 176 L188 236 L172 236Z"/>
-    <path d="M126 236 L152 236 L156 246 L120 246Z"/><path d="M168 236 L194 236 L200 246 L164 246Z"/>
-  </g>
-</svg>`;
-let celebrateTimer = null;
-function celebrate(winnerIndex, {final = false, chance = null} = {}) {
-  const l = LEGENDS[winnerIndex]; if (!l) return;
-  $('.lv-celebrate')?.remove();
-  const box = el(`<div class="lv-celebrate" role="status">
-    <div class="lv-rays"></div><canvas class="lv-confetti"></canvas>
-    <div class="lv-cel-inner">
-      ${EAGLE_SVG}
-      <div class="lv-kicker">${final ? t('НААДМЫН АВАРГА', 'NAADAM CHAMPION') : t('БАРИЛДААНЫ ЯЛАГЧ', 'BOUT WINNER')}</div>
-      <h2>${esc(legendName(l))}</h2>
-      <p>${final ? t('Түрүүллээ! Шонхорын дэвэлт хийж байна 🦅', 'Champion! Performing the eagle dance 🦅') : t('Давлаа! Шонхорын дэвэлтээр баяраа илэрхийлж байна 🦅', 'Wins and celebrates with the eagle dance 🦅')}</p>
-      ${chance != null ? `<span class="lv-cel-chip">${t('Давах магадлал', 'Win chance')}: ${Math.round(chance * 100)}%</span>` : ''}
-    </div>
-  </div>`);
-  document.body.append(box);
-  requestAnimationFrame(() => box.classList.add('on'));
-  confetti($('canvas', box), final ? 260 : 140);
-  sound.cheer(final);
-  const close = () => { box.classList.remove('on'); setTimeout(() => box.remove(), 450); };
-  box.addEventListener('click', close);
-  clearTimeout(celebrateTimer); celebrateTimer = setTimeout(close, final ? 6500 : 3400);
-}
-function confetti(canvas, count) {
-  if (reduced) return;
-  const ctx = canvas.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
-  const W = canvas.width = innerWidth * dpr, H = canvas.height = innerHeight * dpr;
-  const colors = ['#e0524a', '#3d8bd4', '#f4dba4', '#ffffff', '#c99441'];
-  const bits = Array.from({length: count}, () => ({x: W / 2 + (Math.random() - .5) * W * .3, y: H * .55, vx: (Math.random() - .5) * 26 * dpr, vy: -(10 + Math.random() * 18) * dpr, r: (4 + Math.random() * 6) * dpr, a: Math.random() * 6, va: (Math.random() - .5) * .3, c: colors[Math.random() * colors.length | 0]}));
-  const start = performance.now();
-  const step = now => {
-    if (!canvas.isConnected || now - start > 6000) return;
-    ctx.clearRect(0, 0, W, H);
-    for (const b of bits) {
-      b.vy += .45 * dpr; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.a += b.va;
-      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.a); ctx.fillStyle = b.c; ctx.fillRect(-b.r, -b.r / 2, b.r * 2, b.r); ctx.restore();
-    }
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-
-window.addEventListener('naadam:bracket', renderMatchup);
-window.addEventListener('naadam:bout', e => { const {winner, final, chance} = e.detail; celebrate(winner, {final, chance}); });
-document.addEventListener('click', e => {
-  const f = e.target.closest('.bracket .fighter[data-fighter]');
-  if (f) openProfile(+f.dataset.fighter);
-});
-
-/* ---------------- Racing: live ticker + finish podium ---------------- */
+/* ---------------- Racing: shared map + finish podium ---------------- */
 function raceWrap() { return $('#race-field')?.closest('.canvas-wrap'); }
 window.addEventListener('naadam:race', e => {
   racePaused = e.detail.paused; updateHooves();
   fields.race?.update(e.detail);
-  const wrap = raceWrap(); if (!wrap) return;
-  let tick = $('.lv-ticker', wrap);
-  if (!tick) { tick = el('<div class="lv-ticker" aria-live="off"></div>'); wrap.append(tick); }
-  tick.innerHTML = e.detail.sorted.slice(0, 4).map((r, i) => `<span>${i + 1}. ${esc(r.name)} · ${Number(r.speed).toFixed(1)} ${t('км/ц', 'km/h')}</span>`).join('');
 });
 window.addEventListener('naadam:race-finish', e => {
   const wrap = raceWrap(); if (!wrap) return;
@@ -735,9 +640,8 @@ window.addEventListener('naadam:archery-finish', e => {
 /* ---------------- Live page: simulated broadcast of the field ---------------- */
 // Everything here is driven by the same simulated data as the sport pages — not a real broadcast.
 const LIVE_TABS = [['wrestling', '🤼', 'Бөх', 'Wrestling'], ['racing', '🐎', 'Морь', 'Racing'], ['archery', '🏹', 'Сур', 'Archery']];
-const ROUND = step => step < 4 ? t('I даваа', 'Round 1') : step < 6 ? t('Хагас шигшээ', 'Semi-final') : t('Шигшээ', 'Final');
 const liveLog = [];
-let liveTab = 'wrestling', liveFocus = null, liveField = null, liveBusy = false, viewers = 12400;
+let liveTab = 'wrestling', liveFocus = null, liveField = null, viewers = 12400;
 const liveStart = Date.now();
 
 function watchLive(i) {
@@ -780,21 +684,30 @@ function buildLive() {
   renderLog();
 }
 function setLiveTab(tab) {
-  liveTab = tab;
+  liveTab = tab; window.naadamLiveTab = tab;
+  window.naadamApp?.archery?.sync(!$('#splash') && (window.naadamApp.page === 'archery' || window.naadamApp.page === 'live' && tab === 'archery'));
   $$('#live-root [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   const host = $('#lv-live-field'); if (!host) return;
-  if (tab === 'wrestling') liveField = new WrestlingField(host, wrestlerOpts(openProfile));
-  if (tab === 'wrestling' && window.naadamApp?.page === 'live') {
-    prefetchWrestlers(Array.from({length: 8}, (_, i) => i)).catch(() => {});
-  }
+  if (tab === 'wrestling') liveField = new WrestlingTrackingField(host, 16, (slot, marker) => {
+    const bout = wrestlingTracker.slotBouts[slot];
+    if (bout) openProfile(bout.wrestlers[Number(marker.dataset.side)].id);
+  });
   if (tab === 'racing') liveField = new RaceField(host, {onPick: pickRacer});
   if (tab === 'archery') liveField = new ArcheryField(host);
+  syncWrestling();
   refreshLive();
   renderLiveControls();
 }
 function refreshLive() {
   if (!liveField || !$('#lv-live-field')) return;
-  if (liveTab === 'wrestling') liveField.update(last('bracket'), {focus: liveFocus});
+  if (liveTab === 'wrestling' && wrestlingTracker.packet) {
+    liveField.setWrestlers(wrestlingTracker.slotBouts.map(bout => bout?.wrestlers.map(w => wrestlingTracker.describe(w.id)) ?? null));
+    liveField.update(wrestlingTracker.slotBouts, true);
+    liveField.setCrowdLevel(wrestlingTracker.packet.crowd.level);
+    const chant = wrestlingTracker.packet.crowd.chant ?? '';
+    if (liveField.currentChant !== chant) { liveField.currentChant = chant; liveField.setCrowdChant(chant); }
+    liveField.svg.querySelectorAll('.wt-marker').forEach(marker => marker.classList.toggle('wt-followed', Number(marker.dataset.wrestlerId) === liveFocus));
+  }
   if (liveTab === 'racing' && last('race')) liveField.update(last('race'));
   if (liveTab === 'archery') liveField.update(last('archery'));
   renderLiveScore();
@@ -803,71 +716,59 @@ const clickApp = id => document.getElementById(id)?.click();
 function renderLiveControls() {
   const box = $('#lv-live-controls'); if (!box) return;
   if (liveTab === 'wrestling') {
-    const done = !last('bracket')?.next;
-    box.innerHTML = `<button type="button" class="lv-btn red" data-act="bout" ${done || liveBusy ? 'disabled' : ''}>▶ ${liveBusy ? t('Барилдаж байна…', 'Wrestling…') : t('Барилдааныг эхлүүлэх', 'Start the bout')}</button>
-      <button type="button" class="lv-btn ghost" data-act="reset">↻ ${t('Шинээр эхлэх', 'Restart')}</button>
-      <a class="lv-btn ghost" href="#wrestling">${t('Бөхийн байршил', 'Track wrestlers')} ↗</a>`;
+    const done = wrestlingTracker.packet?.status === 'finished';
+    box.innerHTML = `<a class="lv-btn red" href="#wrestling">${t('512 бөхийн тэмцээн', '512-wrestler tournament')} ↗</a>
+      <span class="lv-hint">${t('Тэмцээний явц шууд шинэчлэгдэнэ', 'Updates continuously')}${done ? ' · ' + t('Тэмцээн дууслаа', 'Tournament finished') : ''}</span>`;
   } else if (liveTab === 'racing') {
     box.innerHTML = `<button type="button" class="lv-btn red" data-act="pause">${racePaused ? '▶ ' + t('Үргэлжлүүлэх', 'Resume') : 'Ⅱ ' + t('Зогсоох', 'Pause')}</button>
       <span class="lv-hint">${t('Морины цэг дээр дарж дагах', 'Tap a horse to follow it')}</span>`;
   } else {
-    const a = last('archery'), done = !!a?.done;
-    box.innerHTML = `<button type="button" class="lv-btn red" data-act="shoot" ${done ? 'disabled' : ''}>🏹 ${t('Сум тавих', 'Shoot')}</button>
-      <button type="button" class="lv-btn ghost" data-act="round" ${done ? 'disabled' : ''}>⟳ ${t('Үе харвах', 'Shoot round')}</button>
-      <button type="button" class="lv-btn ghost" data-act="gender">${a?.gender === 'female' ? t('Эрэгтэй рүү', 'Men') : t('Эмэгтэй рүү', 'Women')}</button>
-      <button type="button" class="lv-btn ghost" data-act="reshoot">↻ ${t('Шинээр', 'Restart')}</button>`;
+    const a = last('archery');
+    box.innerHTML = `<button type="button" class="lv-btn red" data-act="archpause">${a?.paused ? '▶ '+t('Үргэлжлүүлэх','Resume') : 'Ⅱ '+t('Түр зогсоох','Pause view')}</button>
+      <a class="lv-btn ghost" href="#archery">${t('50 харваач · TARGET VIEW', '50 archers · TARGET VIEW')} ↗</a>
+      <button type="button" class="lv-btn ghost" data-act="gender">${a?.gender === 'female' ? t('Эрэгтэй рүү','Men') : t('Эмэгтэй рүү','Women')}</button>`;
+
   }
   $$('[data-act]', box).forEach(b => b.addEventListener('click', () => liveAction(b.dataset.act)));
 }
 async function liveAction(act) {
-  if (act === 'bout' && !liveBusy && liveField?.grapple) {
-    liveBusy = true; renderLiveControls(); sound.cheer(false);
-    await liveField.grapple();
-    liveBusy = false; clickApp('next-match'); renderLiveControls();
-  }
-  if (act === 'reset') { clickApp('reset-bracket'); logEvent('↻', 'Барилдаан шинээр эхэллээ', 'Bracket restarted'); }
   if (act === 'pause') { clickApp('race-pause'); renderLiveControls(); }
-  if (act === 'shoot') clickApp('shoot-arrow');
-  if (act === 'round') clickApp('shoot-round');
+  if (act === 'archpause') clickApp('arch-pause');
   if (act === 'gender') document.querySelector(`.arch-gender button[data-gender="${last('archery')?.gender === 'female' ? 'male' : 'female'}"]`)?.click();
-  if (act === 'reshoot') clickApp('reset-shots');
 }
 function renderLiveScore() {
   const box = $('#lv-score'), lower = $('#lv-lower'); if (!box) return;
   if (liveTab === 'wrestling') {
-    const br = last('bracket'), st = fighterStates(br);
-    const focus = liveFocus != null ? `<p class="lv-focus">⭐ ${t('Таны дагаж буй', 'Following')}: <b>${esc(legendName(LEGENDS[liveFocus]))}</b>${st.out.has(liveFocus) ? ` · ${t('хасагдсан', 'eliminated')}` : ''}</p>` : '';
-    if (!st.next) {
-      const c = st.champion;
-      box.innerHTML = `<span class="lv-kicker">${t('ТЭМЦЭЭН ДУУСЛАА', 'FINISHED')}</span><button type="button" class="lv-side" data-profile="${c}">${avatar(c)}<span><b>${esc(legendName(LEGENDS[c]))}</b><small>🏆 ${t('Аварга', 'Champion')}</small></span></button>${focus}`;
-      lower.innerHTML = `<b>🏆 ${esc(legendName(LEGENDS[c]))}</b><span>${t('түрүүллээ', 'is the champion')}</span>`;
+    const packet = wrestlingTracker.packet;
+    if (!packet) { box.textContent = t('512 бөхийн тэмцээнд холбогдож байна…', 'Connecting to the tournament…'); lower.textContent = ''; return; }
+    const focus = liveFocus !== null && getWrestler(liveFocus) ? `<p class="lv-focus">⭐ ${t('Таны дагаж буй', 'Following')}: <b>${esc(legendName(getWrestler(liveFocus)))}</b></p>` : '';
+    box.innerHTML = `<span class="lv-kicker">${packet.round} / 9 ${t('ДАВАА', 'ROUNDS')} · 512 ${t('БӨХ', 'WRESTLERS')}</span>
+      <div class="lv-kpis"><div><b>${packet.activeBouts}</b><small>${t('Барилдаж буй хос', 'Active bouts')}</small></div><div><b>${packet.remainingWrestlers}</b><small>${t('Үлдсэн бөх', 'Remaining')}</small></div><div><b>${packet.completedBouts}/511</b><small>${t('Дууссан', 'Completed')}</small></div></div>${focus}`;
+    if (packet.status === 'finished') {
+      box.innerHTML += `<button type="button" class="lv-side" data-profile="${packet.champion}">${avatar(packet.champion)}<span><b>${esc(t(packet.championName, packet.championNameEn))}</b><small>🏆 ${t('Тэмцээний түрүү', 'Champion')}</small></span></button>`;
+      lower.innerHTML = `<b>🏆 ${esc(t(packet.championName, packet.championNameEn))}</b><span>${t('9 даваад түрүүллээ', 'Winner of all nine rounds')}</span>`;
     } else {
-      const [a, b] = st.next, p = winChance(LEGENDS[a], LEGENDS[b]);
-      box.innerHTML = `<span class="lv-kicker">${ROUND(st.step)} · ${st.step + 1} / 7</span>
-        <div class="lv-score-pair">
-          <button type="button" class="lv-side" data-profile="${a}">${avatar(a)}<span><b>${esc(legendName(LEGENDS[a]))}</b><small>${LEGENDS[a].wins} ${t('түрүү', 'titles')}</small></span></button>
-          <button type="button" class="lv-side" data-profile="${b}">${avatar(b)}<span><b>${esc(legendName(LEGENDS[b]))}</b><small>${LEGENDS[b].wins} ${t('түрүү', 'titles')}</small></span></button>
-        </div>
-        <div class="lv-prob"><div class="lv-prob-bar"><i style="width:${p * 100}%"></i><i style="width:${(1 - p) * 100}%"></i></div>
-          <div class="lv-prob-nums"><span>${Math.round(p * 100)}%</span><span>${Math.round((1 - p) * 100)}%</span></div></div>
-        <p class="lv-prob-note">※ ${t('Давах магадлал — симуляц', 'Win chance — simulation')}</p>${focus}`;
-      lower.innerHTML = `<b>${esc(legendName(LEGENDS[a]))}</b><span>VS</span><b>${esc(legendName(LEGENDS[b]))}</b><small>${ROUND(st.step)}</small>`;
+      const result = packet.recentResults[0];
+      lower.innerHTML = result ? `<b>✓ ${esc(t(result.winnerName, result.winnerNameEn))}</b><span>${t('давлаа', 'won')}</span><small>${packet.round}-р ${t('даваа', 'round')}</small>` : `<b>${packet.round}-р ${t('даваа', 'round')}</b><span>${packet.activeBouts} ${t('хос барилдаж байна', 'bouts in progress')}</span>`;
     }
   } else if (liveTab === 'racing') {
     const r = last('race'); if (!r) { box.innerHTML = ''; lower.innerHTML = ''; return; }
-    box.innerHTML = `<span class="lv-kicker">${t('ТЭРГҮҮЛЭГЧИД', 'LEADERS')} · 18 ${t('км', 'km')}</span><ol class="lv-race-list">${r.sorted.map((h, i) => `<li class="${h.id === r.selected ? 'on' : ''}" data-racer="${h.id}"><span class="lv-rank">${i + 1}</span><i style="background:${h.color}"></i><span><b>${esc(h.name)}</b><small>${esc(h.rider)}</small></span><em>${Math.min(100, h.progress).toFixed(0)}%</em></li>`).join('')}</ol>`;
+    box.innerHTML = `<span class="lv-kicker">${t('ЭХНИЙ 10 / 100 МОРЬ', 'TOP 10 / 100 HORSES')} · 18 ${t('км', 'km')}</span><ol class="lv-race-list">${r.sorted.slice(0, 10).map((h, i) => `<li class="${h.id === r.selected ? 'on' : ''}" data-racer="${h.id}"><span class="lv-rank">${i + 1}</span><i style="background:${h.color}"></i><span><b>${esc(h.name)}</b><small>${esc(h.rider)}</small></span><em>${Math.min(100, h.progress).toFixed(0)}%</em></li>`).join('')}</ol>`;
     $$('[data-racer]', box).forEach(li => li.addEventListener('click', () => pickRacer(+li.dataset.racer)));
-    const lead = r.sorted[0];
-    lower.innerHTML = `<b>1. ${esc(lead.name)}</b><span>${esc(lead.rider)}</span><small>${Math.round(Math.min(100, lead.progress) * 180).toLocaleString('en-US')} / 18,000 ${t('м', 'm')}</small>`;
+    const lead = r.sorted.find(h => h.id === r.selected) ?? r.sorted[0];
+    if (!lead) { lower.textContent = ''; return; }
+    lower.innerHTML = `<b>${lead.rank}. ${esc(lead.name)}</b><span>${esc(lead.rider)}</span><small>${Math.round(Math.min(100, lead.progress) * 180).toLocaleString('en-US')} / 18,000 ${t('м', 'm')}</small>`;
   } else {
     const a = last('archery'); if (!a) { box.innerHTML = ''; lower.innerHTML = ''; return; }
-    const nm = p => esc(t(p.name, p.en)), total = a.rounds * a.arrowsPerRound, lastShot = a.shots.at(-1);
-    box.innerHTML = `<span class="lv-kicker">${a.gender === 'male' ? t('ЭРЭГТЭЙ', 'MEN') : t('ЭМЭГТЭЙ', 'WOMEN')} · ${a.distance} ${t('м', 'm')} · ${a.done ? t('ДУУСЛАА', 'FINISHED') : `${t('ҮЕ', 'ROUND')} ${a.round + 1}/${a.rounds}`}</span>
-      <ol class="lv-race-list lv-arch-list">${a.ranking.map((p, i) => `<li class="${a.current?.i === p.i ? 'on' : ''}"><span class="lv-rank">${i + 1}</span><i style="background:${a.current?.i === p.i ? '#e0524a' : '#e8b86a'}"></i><span><b>${nm(p)}</b><small>${esc(t(p.aimag, p.aimagEn))} · ${esc(t(p.rank, p.rankEn))}</small></span><em>${p.hits}<small>/${p.arrows || 0}</small></em></li>`).join('')}</ol>
-      <p class="lv-prob-note">※ ${t(`Зохиомол харваачид, онолт симуляци · нэг хүнд ${total} сум`, `Fictional archers, simulated hits · ${total} arrows each`)}</p>`;
-    lower.innerHTML = a.done ? `<b>🏆 ${nm(a.winner)}</b><span>${a.winner.hits} ${t('онолт', 'hits')}</span>`
-      : lastShot ? `<b>${nm(a.archers[lastShot.archer])}</b><span>${lastShot.hit ? t('ОНОЛОО — УУХАЙ!', 'HIT — UUKHAI!') : t('алдлаа', 'missed')}</span><small>${t('Дараагийнх', 'Next')}: ${nm(a.current)}</small>`
-      : `<b>${nm(a.current)}</b><span>${t('харвахаар бэлдэж байна…', 'is getting ready…')}</span>`;
+    const nm = person => esc(t(person.name, person.en)), lastShot = a.shots.at(-1);
+    const current = a.current ?? a.winner ?? a.archers[0], shooter = a.archers.find(person => person.id === lastShot?.archer);
+    box.innerHTML = `<span class="lv-kicker">${a.gender === 'male' ? t('ЭРЭГТЭЙ · 25','MEN · 25') : t('ЭМЭГТЭЙ · 25','WOMEN · 25')} · ${a.distance} ${t('м','m')} · ${a.round + 1}/4 ${t('ҮЕ','ROUNDS')}</span>
+      <ol class="lv-race-list lv-arch-list">${a.ranking.slice(0, 10).map((person, i) => `<li class="${a.current?.id === person.id ? 'on' : ''}"><span class="lv-rank">${i + 1}</span><i style="background:${a.current?.id === person.id ? '#e0524a' : '#d6bb7d'}"></i><span><b>${nm(person)}</b><small>${esc(t(person.aimag, person.aimagEn))} · #${person.bib}</small></span><em>${person.hits}<small>/${person.arrows}</small></em></li>`).join('')}</ol>
+      <p class="lv-prob-note">${a.completedShots} / 400 ${t('сум · автомат demo','arrows · automatic demo')}</p>`;
+    lower.innerHTML = a.done ? `<b>🏆 ${nm(a.winner)}</b><span>${a.winner.hits} / 16 ${t('онолт','hits')}</span>`
+      : lastShot ? `<b>${nm(shooter)}</b><span>${lastShot.hit ? t('ОНОЛОО — УУХАЙ!','HIT — UUKHAI!') : t('АЛДЛАА','MISSED')}</span>`
+      : `<b>${nm(current)}</b><span>${t('Сумаа бэлдэж байна…','Getting ready…')}</span>`;
+
   }
   $$('[data-profile]', box).forEach(x => x.addEventListener('click', () => openProfile(+x.dataset.profile)));
 }
@@ -876,22 +777,45 @@ function logEvent(icon, mn, en) {
   liveLog.length = Math.min(liveLog.length, 30);
   renderLog();
 }
+let loggedTournament = null, loggedRound = 0, loggedChampion = false;
+const loggedResults = new Set();
+function recordWrestlingEvents(packet) {
+  if (loggedTournament !== packet.runId) {
+    loggedTournament = packet.runId; loggedRound = 0; loggedChampion = false;
+    loggedResults.clear();
+  }
+  if (loggedRound !== packet.round) {
+    loggedRound = packet.round;
+    logEvent('🤼', `${packet.round}-р даваа · ${packet.roundTotal * 2} бөх`, `Round ${packet.round} · ${packet.roundTotal * 2} wrestlers`);
+  }
+  const results = [...packet.recentResults, ...(packet.events ?? [])].sort((a, b) => a.endedAt - b.endedAt || a.id.localeCompare(b.id));
+  for (const result of results) {
+    if (loggedResults.has(result.id)) continue;
+    loggedResults.add(result.id);
+    liveLog.unshift({at: new Date(result.occurredAt), icon: '✓',
+      mn: `${result.round}-р даваа: ${result.winnerName} давлаа, ${result.loserName} унав`,
+      en: `Round ${result.round}: ${result.winnerNameEn} beat ${result.loserNameEn}`});
+  }
+  liveLog.length = Math.min(liveLog.length, 30);
+  if (packet.status === 'finished' && !loggedChampion) {
+    loggedChampion = true;
+    logEvent('🏆', `${packet.championName} 9 даваад түрүүллээ`, `${packet.championNameEn} won all nine rounds`);
+  } else renderLog();
+}
 function renderLog() {
   const ol = $('#lv-log'); if (!ol) return;
   ol.innerHTML = liveLog.length ? liveLog.map(e => `<li><time>${e.at.toLocaleTimeString('en-GB', {hour12: false})}</time><span>${e.icon} ${esc(t(e.mn, e.en))}</span></li>`).join('')
     : `<li class="lv-empty">${t('Барилдаан, уралдаан эхлэхийг хүлээж байна…', 'Waiting for the action…')}</li>`;
 }
-window.addEventListener('naadam:bout', e => {
-  const {winner, loser, chance, final} = e.detail, w = LEGENDS[winner], l = LEGENDS[loser], pct = Math.round(chance * 100);
-  logEvent(final ? '🏆' : '🤼', `${w.name} давлаа, ${l.name} унав (${pct}%)${final ? ' — түрүүллээ!' : ''}`, `${w.en} beat ${l.en} (${pct}%)${final ? ' — champion!' : ''}`);
-});
 window.addEventListener('naadam:race-finish', e => { const f = e.detail.podium[0]; if (f) logEvent('🏁', `${f.name} (${f.rider}) барианд түрүүлж ирлээ`, `${f.name} (${f.rider}) won the race`); });
 window.addEventListener('naadam:shot', e => { const d = e.detail; logEvent(d.hit ? '🎯' : '🏹', `${d.name}: ${d.hit ? 'онолоо, уухай!' : 'алдлаа'} (${d.hits} онолт)`, `${d.en}: ${d.hit ? 'hit, uukhai!' : 'missed'} (${d.hits} hits)`); });
 window.addEventListener('naadam:archery-finish', e => { const w = e.detail.winner; logEvent('🏆', `Сур харваа: ${w.name} ${w.hits} онолтоор түрүүллээ`, `Archery: ${w.en} won with ${w.hits} hits`); });
-for (const name of ['bracket', 'race', 'archery']) window.addEventListener('naadam:' + name, () => { if (window.naadamApp?.page === 'live') { refreshLive(); if (name !== 'race') renderLiveControls(); } });
+for (const name of ['race', 'archery']) window.addEventListener('naadam:' + name, () => { if (window.naadamApp?.page === 'live') { refreshLive(); if (name !== 'race') renderLiveControls(); } });
 window.addEventListener('naadam:page', e => { if (e.detail.page === 'live') setLiveTab(liveTab); });
 setInterval(() => {
-  const s = Math.floor((Date.now() - liveStart) / 1000), tm = $('#lv-live-time'), vw = $('#lv-live-viewers');
+  const s = liveTab === 'wrestling' && wrestlingTracker.packet ? wrestlingTracker.packet.second
+    : liveTab === 'archery' && last('archery') ? last('archery').second : Math.floor((Date.now() - liveStart) / 1000);
+  const tm = $('#lv-live-time'), vw = $('#lv-live-viewers');
   if (tm) tm.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   viewers = Math.max(8000, viewers + Math.round((Math.random() - .45) * 120));
   if (vw) vw.textContent = (viewers / 1000).toFixed(1) + 'k';
@@ -900,13 +824,18 @@ setInterval(() => {
 /* ---------------- Boot + language/theme refresh ---------------- */
 const wrestlingTracker = new WrestlingTracker($('#wrestling-tracker'), {
   prepare: prefetchWrestlers,
+  onFrame: packet => {
+    (window.naadamLast ||= {}).wrestling = packet;
+    recordWrestlingEvents(packet);
+    if (liveTab === 'wrestling') { refreshLive(); renderLiveControls(); }
+  },
   describe: i => {
     const wrestler = getWrestler(i);
-    if (!wrestler) return {name: '…', shortName: '…', title: '', rank: WRESTLING_RANKS.falcon, hasProfile: false};
+    if (!wrestler) return {id: i, name: '…', shortName: '…', title: '', rank: WRESTLING_RANKS.falcon, hasProfile: false};
     const rank = WRESTLING_RANKS[wrestler.rank];
     const name = legendName(wrestler);
     const title = wrestler.title[lang()];
-    return {name, shortName: name.slice(name.indexOf(' ') + 1), title, rank, hasProfile: true};
+    return {id: i, name, shortName: name.slice(name.indexOf(' ') + 1), title, rank, hasProfile: true};
   },
   ranks: () => Object.values(WRESTLING_RANKS).map(rank => ({...rank, label: rank[lang()]})),
   onPick: openProfile,
@@ -919,15 +848,9 @@ const wrestlingTracker = new WrestlingTracker($('#wrestling-tracker'), {
   },
 });
 const syncWrestling = () => {
-  const bracket = last('bracket');
-  const params = new URLSearchParams(location.search);
-  const selected = ['red', 'blue'].map(key => /^\d+$/.test(params.get(key) ?? '') ? Number(params.get(key)) : -1);
-  const pair = selected.every(id => id >= 0 && id < 512) && selected[0] !== selected[1]
-    ? selected : bracket?.next ?? bracket?.winners.slice(4, 6);
-  wrestlingTracker.sync(pair, !$('#splash') && window.naadamApp?.page === 'wrestling');
+  wrestlingTracker.sync(!$('#splash') && (window.naadamApp?.page === 'wrestling' || (window.naadamApp?.page === 'live' && liveTab === 'wrestling')));
 };
 window.addEventListener('naadam:page', syncWrestling);
-window.addEventListener('naadam:bracket', syncWrestling);
 window.addEventListener('naadam:entered', syncWrestling, {once: true});
 syncWrestling();
 

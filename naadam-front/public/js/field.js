@@ -334,17 +334,27 @@ export class WrestlingTrackingField {
   }
 
   setWrestlers(bouts) {
-    this.bouts.forEach(({dots, labels, trails}, i) => dots.forEach((dot, side) => {
-      const {name, shortName, title, rank} = bouts[i][side];
-      const label = `${name} · ${title}`;
-      dot.setAttribute('aria-label', label);
-      dot.querySelector('title').textContent = label;
-      dot.style.setProperty('--wt-rank', rank.color);
-      dot.querySelector('.wt-figure').setAttribute('transform', `scale(${FIGURE_SCALE * rank.scale})`);
-      dot.querySelector('.wt-rank-symbol').textContent = rank.symbol;
-      trails[side].style.setProperty('--wt-rank', rank.color);
-      labels[side].textContent = shortName;
-    }));
+    this.bouts.forEach((view, i) => {
+      const pair = bouts[i];
+      view.root.style.display = pair ? '' : 'none';
+      const identity = pair?.map(wrestler => wrestler.id).join(',') ?? '';
+      if (view.identity !== identity) this.rosterChanged = true;
+      view.identity = identity;
+      if (!pair) return;
+      const {dots, labels, trails} = view;
+      dots.forEach((dot, side) => {
+        const {id, name, shortName, title, rank} = pair[side];
+        dot.dataset.wrestlerId = id;
+        const label = `${name} · ${title}`;
+        dot.setAttribute('aria-label', label);
+        dot.querySelector('title').textContent = label;
+        dot.style.setProperty('--wt-rank', rank.color);
+        dot.querySelector('.wt-figure').setAttribute('transform', `scale(${FIGURE_SCALE * rank.scale})`);
+        dot.querySelector('.wt-rank-symbol').textContent = rank.symbol;
+        trails[side].style.setProperty('--wt-rank', rank.color);
+        labels[side].textContent = shortName;
+      });
+    });
     this.fitNames();
   }
 
@@ -382,19 +392,21 @@ export class WrestlingTrackingField {
 
   draw(positions) {
     this.positions = positions;
-    const points = positions.map(point => this.project(point));
-    const history = this.history.map(frame => frame.map(point => this.project(point)));
+    const points = positions.map(point => point ? this.project(point) : null);
+    const history = this.history.map(frame => frame.map(point => point ? this.project(point) : null));
     this.bouts.forEach((bout, index) => {
       const offset = index * 2;
       const pair = points.slice(offset, offset + 2);
+      if (!pair[0] || !pair[1]) return;
       const [[x, y], [endX, endY]] = pair;
       this.layoutNames(bout, (x + endX) / 2);
       bout.link.setAttribute('d', `M${x} ${y}L${endX} ${endY}`);
       const heading = Math.atan2(endY - y, endX - x) * 180 / Math.PI;
       pair.forEach(([px, py], side) => {
         move(bout.dots[side], px, py);
-        bout.athletes[side].setAttribute('transform', `rotate(${heading + 180 * side}) scale(.78)`);
-        const path = history.map(frame => frame[offset + side].join(','));
+        const fallen = bout.dots[side].classList.contains('wt-fallen');
+        bout.athletes[side].setAttribute('transform', `rotate(${heading + 180 * side + (fallen ? 90 : 0)}) scale(.78)`);
+        const path = history.filter(frame => frame[offset + side]).map(frame => frame[offset + side].join(','));
         bout.trails[side].setAttribute('points', [...path, `${px},${py}`].join(' '));
       });
       if (bout.contact) this.drawBolt(bout.bolt, pair);
@@ -416,15 +428,23 @@ export class WrestlingTrackingField {
 
   update(bouts, animate = false) {
     cancelAnimationFrame(this.animation);
-    const positions = bouts.flatMap(bout => bout.wrestlers);
+    const positions = bouts.flatMap(bout => bout?.wrestlers ?? [null, null]);
     this.bouts.forEach((view, i) => {
-      view.contact = bouts[i].phase === 'grapple';
+      view.root.style.display = bouts[i] ? '' : 'none';
+      view.root.dataset.phase = bouts[i]?.phase ?? '';
+      view.contact = bouts[i]?.phase === 'grapple';
       view.root.classList.toggle('wt-contact', view.contact);
+      view.dots.forEach((dot, side) => {
+        dot.classList.toggle('wt-winner', bouts[i]?.wrestlers[side].state === 'winner');
+        dot.classList.toggle('wt-fallen', bouts[i]?.wrestlers[side].state === 'fallen');
+      });
     });
-    if (this.boutLayer.style.display === 'none') {
+    if (this.boutLayer.style.display === 'none' && bouts.some(Boolean)) {
       this.boutLayer.style.display = '';
       this.fitNames();
     }
+    if (this.rosterChanged) animate = false;
+    this.rosterChanged = false;
     if (animate && this.target) this.history = [...this.history, this.target].slice(-TRAIL_SECONDS);
     else this.history = [];
     this.target = positions;
@@ -436,7 +456,10 @@ export class WrestlingTrackingField {
     const from = this.positions, started = performance.now();
     const step = now => {
       const fraction = Math.min(1, (now - started) / 650);
-      this.draw(from.map(({x, y}, i) => ({x: x + (positions[i].x - x) * fraction, y: y + (positions[i].y - y) * fraction})));
+      this.draw(from.map((point, i) => !positions[i] ? null : !point ? positions[i] : ({
+        x: point.x + (positions[i].x - point.x) * fraction,
+        y: point.y + (positions[i].y - point.y) * fraction,
+      })));
       if (fraction < 1) this.animation = requestAnimationFrame(step);
     };
     this.animation = requestAnimationFrame(step);
@@ -444,15 +467,16 @@ export class WrestlingTrackingField {
 }
 
 /* ---------------- Horse race route ---------------- */
-// A winding steppe route, sampled from cubic curves so dots can be placed by distance.
-const ROUTE = [[70, 340], [190, 200, 280, 430, 405, 310], [520, 200, 610, 220, 670, 270], [700, 295, 718, 285, 730, 268]];
+// A schematic steppe course. Geometry is sampled by arc length, so progress maps to distance.
+const ROUTE = [[105, 475], [170, 420, 140, 335, 285, 363], [430, 406, 390, 245, 532, 275], [690, 318, 637, 395, 764, 308], [840, 255, 810, 198, 884, 174]];
 function sampleRoute() {
   const pts = [ROUTE[0]];
   let p0 = ROUTE[0];
   for (const [x1, y1, x2, y2, x3, y3] of ROUTE.slice(1)) {
     for (let k = 1; k <= 80; k++) {
       const t = k / 80, u = 1 - t;
-      pts.push([u * u * u * p0[0] + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3, u * u * u * p0[1] + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3]);
+      pts.push([u ** 3 * p0[0] + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3,
+        u ** 3 * p0[1] + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3]);
     }
     p0 = [x3, y3];
   }
@@ -461,174 +485,239 @@ function sampleRoute() {
   return {pts, len, total: len.at(-1)};
 }
 const RT = sampleRoute();
-function routePoint(f) {
-  const want = Math.max(0, Math.min(1, f)) * RT.total;
-  let i = RT.len.findIndex(l => l >= want); if (i <= 0) return RT.pts[0];
-  const k = (want - RT.len[i - 1]) / (RT.len[i] - RT.len[i - 1] || 1);
-  return [RT.pts[i - 1][0] + (RT.pts[i][0] - RT.pts[i - 1][0]) * k, RT.pts[i - 1][1] + (RT.pts[i][1] - RT.pts[i - 1][1]) * k];
+export function raceRoutePoint(fraction) {
+  const want = Math.max(0, Math.min(1, fraction)) * RT.total;
+  const i = RT.len.findIndex(length => length >= want);
+  if (i <= 0) return RT.pts[0];
+  const t = (want - RT.len[i - 1]) / (RT.len[i] - RT.len[i - 1]);
+  return RT.pts[i - 1].map((value, axis) => value + (RT.pts[i][axis] - value) * t);
+}
+function raceTangent(fraction) {
+  const before = raceRoutePoint(fraction - .002), after = raceRoutePoint(fraction + .002);
+  const length = Math.hypot(after[0] - before[0], after[1] - before[1]) || 1;
+  return [(after[0] - before[0]) / length, (after[1] - before[1]) / length];
 }
 
 export class RaceField {
   constructor(host, {onPick}) {
     this.host = host; this.onPick = onPick; this.nodes = new Map();
-    const d = 'M' + RT.pts.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L');
-    const kms = [.25, .5, .75].map(f => { const [x, y] = routePoint(f); return `<g transform="translate(${x.toFixed(0)} ${y.toFixed(0)})"><rect x="-17" y="-34" width="34" height="16" rx="3" fill="#0c2236" opacity=".8"/><text y="-22" class="fld-label">${Math.round(f * 18)} ${LABELS.km}</text></g>`; }).join('');
-    const [fx, fy] = routePoint(1), [sx, sy] = routePoint(0), id = 'rf' + (++uid);
-    this.svg = svg('0 0 800 450', `
-      <defs><linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7fb3d8"/><stop offset=".47" stop-color="#cfe3ec"/><stop offset=".48" stop-color="#8fb36a"/><stop offset="1" stop-color="#5d8a47"/></linearGradient></defs>
-      <rect width="800" height="450" fill="url(#${id}-sky)"/>
-      <circle cx="660" cy="80" r="26" fill="#fff6d8" opacity=".85"/>
-      <path d="M0 200 C120 146 200 168 300 182 S480 140 560 160 700 178 800 154 V215 H0Z" fill="#6c8f86" opacity=".7"/>
-      <path d="M0 214 C140 182 260 204 380 200 S600 182 800 194 V236 H0Z" fill="#7aa35a"/>
-      <path d="${d}" fill="none" stroke="#d8c69a" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
-      <path d="${d}" fill="none" stroke="#fff" stroke-width="1.5" stroke-dasharray="6 9" opacity=".7"/>
-      ${ger(sx + 8, sy + 52, .9)}${ger(sx + 62, sy + 70, .7)}
-      <g transform="translate(${sx.toFixed(0)} ${sy.toFixed(0)})"><rect x="-4" y="-46" width="4" height="46" fill="#0c2236"/><text x="8" y="-34" class="fld-label dark start">${LABELS.start}</text></g>
-      <g transform="translate(${fx.toFixed(0)} ${fy.toFixed(0)})"><path d="M-24 14V-40M24 14V-40" stroke="#c4272f" stroke-width="5"/><path d="M-27 -44H27" stroke="#0066b3" stroke-width="7"/><text y="-52" class="fld-label dark">${LABELS.finish} 🏁</text>${flags(5, -60, 60, 40)}</g>
-      ${kms}
+    const d = 'M' + RT.pts.map(point => point.map(n => n.toFixed(1)).join(' ')).join('L'), id = 'rf' + (++uid);
+    const checkpoints = [3, 6, 9, 12, 15].map(km => {
+      const [x, y] = raceRoutePoint(km / 18);
+      return `<g class="rf-checkpoint" transform="translate(${x} ${y})"><circle r="20"/><path d="M0 -22V-41"/><rect x="-25" y="-65" width="50" height="25" rx="7"/><text y="-48">${km} ${LABELS.km}</text></g>`;
+    }).join('');
+    const contours = Array.from({length: 9}, (_, i) => `<ellipse cx="290" cy="120" rx="${65 + i * 28}" ry="${25 + i * 15}" transform="rotate(-18 290 120)"/>`).join('')
+      + Array.from({length: 7}, (_, i) => `<ellipse cx="730" cy="520" rx="${45 + i * 32}" ry="${15 + i * 16}" transform="rotate(-12 730 520)"/>`).join('');
+    const grass = Array.from({length: 54}, (_, i) => {
+      const x = 40 + (i * 173 % 920), y = 80 + (i * 83 % 500);
+      return `<path d="M${x - 4} ${y}l2-5 2 5 2-7 2 7"/>`;
+    }).join('');
+    const spectators = Array.from({length: 27}, (_, i) => {
+      const x = 903 + i % 7 * 7, y = 208 + Math.floor(i / 7) * 9;
+      return `<circle cx="${x}" cy="${y}" r="2.5" fill="${['#d7b778', '#b0c8ba', '#d17d61'][i % 3]}"/>`;
+    }).join('');
+    this.svg = svg('0 0 1000 650', `
+      <defs>
+        <linearGradient id="${id}-land" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#263e35"/><stop offset=".5" stop-color="#344b38"/><stop offset="1" stop-color="#1a3430"/></linearGradient>
+        <radialGradient id="${id}-hill"><stop stop-color="#72815a" stop-opacity=".28"/><stop offset="1" stop-color="#334a37" stop-opacity="0"/></radialGradient>
+        <pattern id="${id}-grid" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M80 0H0V80" fill="none" stroke="#d7e0c0" stroke-width=".6" opacity=".08"/></pattern>
+        <pattern id="${id}-checks" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#f8efd5"/><path d="M0 0h6v6H0zm6 6h6v6H6z" fill="#21342c"/></pattern>
+      </defs>
+      <rect width="1000" height="650" fill="url(#${id}-land)"/>
+      <rect width="1000" height="650" fill="url(#${id}-grid)"/>
+      <ellipse cx="290" cy="120" rx="310" ry="180" fill="url(#${id}-hill)"/>
+      <ellipse cx="730" cy="520" rx="300" ry="160" fill="url(#${id}-hill)"/>
+      <g class="rf-contours">${contours}</g><g class="rf-grass">${grass}</g>
+      <path d="M-10 75C75 20 120 153 201 94S292 10 380 35 447 57 478-8" fill="none" stroke="#2d7771" stroke-width="24" opacity=".45"/>
+      <path d="M-10 75C75 20 120 153 201 94S292 10 380 35 447 57 478-8" fill="none" stroke="#71a8a0" stroke-width="7" opacity=".5"/>
+      <text class="rf-place" x="94" y="210">${LABELS.lang === 'mn' ? 'ТАЛЫН ХӨНДИЙ' : 'STEPPE VALLEY'}</text>
+      <text class="rf-place" x="699" y="550">${LABELS.lang === 'mn' ? 'НАМ ТОЛГОД' : 'LOW HILLS'}</text>
+      <path d="${d}" class="rf-route-shadow"/>
+      <path d="${d}" class="rf-route-edge"/>
+      <path d="${d}" class="rf-route"/>
+      <path d="${d}" class="rf-route-dash"/>
+      <path d="${d}" class="rf-progress" pathLength="100"/>
+      ${checkpoints}
+      <g transform="translate(105 475)"><path d="M-20 16L20-16" stroke="#f0dbc0" stroke-width="3"/><rect x="-36" y="35" width="72" height="29" rx="7" fill="#142c29" stroke="#82907a"/><text class="rf-gate-label" y="54">${LABELS.start}</text></g>
+      ${ger(72, 547, .9)}${ger(126, 568, .65)}${flags(3, 165, 205, 522)}
+      <g transform="translate(884 174)"><path d="M-21 -22L18 22" stroke="#152b2a" stroke-width="10"/><path d="M-21 -22L18 22" stroke="url(#${id}-checks)" stroke-width="7"/><path d="M-24-24v-31h39v23h-39" fill="url(#${id}-checks)" stroke="#f0dbc0"/><rect x="-38" y="-87" width="76" height="27" rx="7" fill="#dfbd78"/><text class="rf-gate-label rf-finish-label" y="-69">${LABELS.finish}</text></g>
+      ${spectators}${ger(945, 154, .65)}
+      <g class="rf-compass" transform="translate(943 58)"><circle r="24"/><path d="M0-18 6 12 0 7-6 12Z"/><text y="-32">N</text></g>
+      <g class="rf-scale" transform="translate(46 601)"><path d="M0-5V0H${(RT.total / 9).toFixed(1)}V-5"/><text y="19">2 ${LABELS.km}</text></g>
+      <path class="rf-selected-trail"/>
       <g class="rf-dots"></g>`, 'race');
+    this.svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
     this.layer = this.svg.querySelector('.rf-dots');
-    this.svg.addEventListener('click', e => { const n = e.target.closest('.rf-dot'); if (n) this.onPick(+n.dataset.racer); });
+    this.svg.addEventListener('click', event => { const node = event.target.closest('.rf-dot'); if (node) this.onPick(Number(node.dataset.racer)); });
     host.replaceChildren(this.svg);
   }
+
   update({sorted = [], selected = 0} = {}) {
-    const rank = new Map(sorted.map((r, i) => [r.id, i]));
-    for (const r of sorted) {
-      let n = this.nodes.get(r.id);
-      if (!n) {
-        n = document.createElementNS(NS, 'g');
-        n.setAttribute('class', 'rf-dot'); n.dataset.racer = r.id; n.setAttribute('role', 'button'); n.setAttribute('tabindex', '0');
-        n.innerHTML = `<circle class="rf-halo" r="17"/><circle r="11" fill="${r.color}" stroke="#fff" stroke-width="2.5"/><text class="rf-num" y="4"></text><g class="rf-tag"><rect x="-44" y="-42" width="88" height="20" rx="10"/><text y="-28"></text></g>`;
-        n.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.onPick(r.id); } });
-        this.layer.append(n); this.nodes.set(r.id, n);
+    const present = new Set(sorted.map(horse => horse.id));
+    for (const [id, node] of this.nodes) if (!present.has(id)) { node.remove(); this.nodes.delete(id); }
+    for (const horse of sorted) {
+      let node = this.nodes.get(horse.id);
+      if (!node) {
+        node = document.createElementNS(NS, 'g');
+        node.setAttribute('class', 'rf-dot'); node.dataset.racer = horse.id; node.setAttribute('role', 'button'); node.setAttribute('tabindex', '0');
+        node.innerHTML = '<circle class="rf-hit" r="9"/><circle class="rf-halo" r="12"/><circle class="rf-body" r="3.8"/><text class="rf-num" y="-10"></text><g class="rf-tag"><rect x="-67" y="-43" width="134" height="25" rx="8"/><text y="-26"></text></g><title></title>';
+        node.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.onPick(horse.id); } });
+        this.layer.append(node); this.nodes.set(horse.id, node);
       }
-      const [x, y] = routePoint(r.progress / 100);
-      // Small lane offset keeps neighbouring horses from covering each other.
-      move(n, x, y + ((r.id % 3) - 1) * 7);
-      n.querySelector('.rf-num').textContent = rank.get(r.id) + 1;
-      n.querySelector('.rf-tag text').textContent = r.name;
-      n.setAttribute('aria-label', r.name);
-      n.classList.toggle('selected', r.id === selected);
-      n.classList.toggle('lead', rank.get(r.id) === 0);
+      const fraction = horse.progress / 100, [tx, ty] = raceTangent(fraction), [x, y] = raceRoutePoint(fraction);
+      // Small stable display offsets distinguish the pack without changing telemetry progress.
+      const lane = (horse.id % 11 - 5) * 3.5, stagger = Math.floor(horse.id / 11) * 2.7;
+      move(node, x - ty * lane - tx * stagger, y + tx * lane - ty * stagger);
+      node.style.setProperty('--horse-color', horse.color);
+      node.querySelector('.rf-num').textContent = '#' + horse.bib;
+      node.querySelector('.rf-num').setAttribute('y', String(-12 - (horse.rank % 3) * 10));
+      node.querySelector('.rf-tag text').textContent = LABELS.lang === 'mn' ? horse.name : horse.en;
+      const label = `#${horse.bib} · ${horse.name} · ${horse.rank}/100 · ${horse.speed} km/h`;
+      node.setAttribute('aria-label', label); node.querySelector('title').textContent = label;
+      node.setAttribute('aria-pressed', String(horse.id === selected));
+      node.classList.toggle('selected', horse.id === selected);
+      node.classList.toggle('lead', horse.rank <= 5);
+      node.classList.toggle('finished', horse.finishedAt !== null);
+      node.querySelector('.rf-body').setAttribute('r', horse.id === selected ? '7' : horse.rank <= 5 ? '5.5' : '3.8');
     }
-    // The selected horse is drawn last so it stays on top.
-    const sel = this.nodes.get(selected); if (sel && this.layer.lastChild !== sel) this.layer.append(sel);
+    const lead = sorted[0];
+    this.svg.querySelector('.rf-progress').setAttribute('stroke-dasharray', `${lead?.progress ?? 0} 100`);
+    const followed = sorted.find(horse => horse.id === selected), trail = this.svg.querySelector('.rf-selected-trail');
+    if (followed) {
+      const end = followed.progress / 100, points = Array.from({length: 25}, (_, i) => raceRoutePoint(Math.max(0, end - .065) + Math.min(end, .065) * i / 24));
+      trail.setAttribute('d', 'M' + points.map(point => point.join(' ')).join('L'));
+    } else trail.setAttribute('d', '');
+    for (const horse of sorted.slice(0, 5)) { const node = this.nodes.get(horse.id); if (node) this.layer.append(node); }
+    const chosen = this.nodes.get(selected); if (chosen) this.layer.append(chosen);
   }
 }
 
-/* ---------------- Khalkh archery: the sur wall ---------------- */
-// Seen from behind the archer: a row of 30 leather "sur" (the two in the middle are red) on a low base, judges (засуул) on both sides.
-// Shots come from app.js: x −1…1 across the wall, y 0 = on the wall, <0 short, >0 over; sur = index of the hit cylinder.
-const WALL = {x: 320, y: 262, half: 192, n: 30};
-const surX = i => WALL.x - WALL.half + (i + .5) * (WALL.half * 2 / WALL.n);
-const judge = (x, flip) => `<g class="af-judge" transform="translate(${x} ${WALL.y + 4}) scale(${flip ? -1 : 1} 1)">
-  <ellipse cy="24" rx="11" ry="3" fill="#000" opacity=".25"/>
-  <path d="M-7 23l2-22h10l2 22z" fill="#2f5d8a"/><path d="M-5 6h10" stroke="#e8b86a" stroke-width="2"/>
-  <circle cy="-5" r="5" fill="#c99a6b"/><path d="M-6 -7q6-9 12 0z" fill="#7a2f22"/><path d="M0 -16v4" stroke="#7a2f22" stroke-width="2"/>
-  <g class="af-arms"><path class="af-arm l" d="M-5 3l-8 9" stroke="#2f5d8a" stroke-width="3.2" stroke-linecap="round"/><path class="af-arm r" d="M5 3l8 9" stroke="#2f5d8a" stroke-width="3.2" stroke-linecap="round"/></g>
-  <g class="af-bubble" transform="scale(${flip ? -1 : 1} 1)"><rect x="-30" y="-44" width="60" height="20" rx="10" fill="#f6f1e4"/><path d="M-4 -24l4 6 4-6z" fill="#f6f1e4"/><text y="-30" class="af-uukhai">${esc(LABELS.uukhai)}</text></g>
-</g>`;
+/* ---------------- Khalkh archery: a sur wall and a projected arrow flight ---------------- */
+const WALL = {x: 620, y: 330, half: 260, n: 30};
+const surX = i => WALL.x - WALL.half + (i + .5) * WALL.half * 2 / WALL.n;
+export function archeryTargetPoint(shot) {
+  if (shot.hit) return [surX(shot.sur), WALL.y - 14];
+  return [WALL.x + shot.x * WALL.half, shot.y < 0 ? WALL.y + 22 - shot.y * 46 : WALL.y - 32 - shot.y * 20];
+}
+function surJudge(x, flip) {
+  return `<g class="af-judge" transform="translate(${x} 299) scale(${flip ? -1 : 1} 1)">
+    <ellipse cy="35" rx="17" ry="4" fill="#102c27" opacity=".4"/>
+    <path d="M-12 33l3-36H9l4 36z" fill="#417888"/><path d="M-10 9h20" stroke="#d4b177" stroke-width="3"/>
+    <path d="M-8 33v8m16-8v8" stroke="#223e38" stroke-width="5"/>
+    <circle cy="-17" r="8" fill="#d7aa79"/><path d="M-10-22q10-15 20 0z" fill="#663c39"/><path d="M0-35v6" stroke="#e6bf7a" stroke-width="2.5"/>
+    <g class="af-arms"><path class="af-arm l" d="M-7-1l-16 14" stroke="#417888" stroke-width="6" stroke-linecap="round"/><path class="af-arm r" d="M7-1l16 14" stroke="#417888" stroke-width="6" stroke-linecap="round"/></g>
+    <g class="af-bubble" transform="scale(${flip ? -1 : 1} 1)"><rect x="-43" y="-77" width="86" height="29" rx="11" fill="#fff0cd"/><path d="M-5-48l5 8 5-8z" fill="#fff0cd"/><text y="-57" class="af-uukhai">${esc(LABELS.uukhai)}</text></g>
+  </g>`;
+}
 export class ArcheryField {
   constructor(host) {
-    this.host = host; this.count = 0; this.key = '';
-    const id = 'af' + (++uid), w = WALL.half * 2 / WALL.n;
-    const surs = Array.from({length: WALL.n}, (_, i) => {
+    this.host = host; this.count = -1; this.key = ''; this.animationToken = 0;
+    const id = 'af' + (++uid), width = WALL.half * 2 / WALL.n;
+    const targets = Array.from({length: 30}, (_, i) => {
       const red = i === 14 || i === 15;
-      return `<g class="af-sur" data-i="${i}" transform="translate(${surX(i).toFixed(1)} ${WALL.y})"><g class="af-sur-body"><rect x="${(-w / 2 + .8).toFixed(1)}" y="-13" width="${(w - 1.6).toFixed(1)}" height="13" rx="2" fill="${red ? '#c4272f' : '#e9dcc0'}" stroke="#5a3b22" stroke-width=".8"/><path d="M${(-w / 2 + .8).toFixed(1)} -9.5h${(w - 1.6).toFixed(1)}" stroke="${red ? '#8e1a20' : '#b89b6e'}" stroke-width="1"/></g></g>`;
+      return `<g class="af-sur" data-i="${i}" transform="translate(${surX(i)} ${WALL.y})"><g class="af-sur-body"><path d="M${-width / 2 + 1}-24h${width - 2}v23q${-width / 2 + 1}7 ${-width + 2}0z" fill="${red ? '#ac5142' : '#c0a77b'}" stroke="#6a563e" stroke-width="1"/><ellipse cy="-24" rx="${width / 2 - 1}" ry="4" fill="${red ? '#d8785a' : '#e5cf9e'}" stroke="#806445"/><path d="M${-width / 2 + 2}-15h${width - 4}m${-width + 4}8h${width - 4}" stroke="${red ? '#7c3a31' : '#8f7753'}" stroke-width="1" opacity=".8"/></g></g>`;
     }).join('');
-    // Back wall (хана) of stacked leather rings behind the sur row.
-    const bricks = Array.from({length: 3}, (_, r) => Array.from({length: 21}, (_, k) => `<rect x="${WALL.x - WALL.half - 12 + k * 19 + (r % 2) * 9}" y="${WALL.y - 34 + r * 7}" width="18" height="6" rx="2" fill="${r === 1 ? '#b9874f' : '#9c6c3b'}" opacity=".85"/>`).join('')).join('');
-    this.svg = svg('0 0 640 430', `
+    const grasses = Array.from({length: 48}, (_, i) => { const x = 30 + i * 137 % 940, y = 373 + i * 71 % 247; return `<path d="M${x-3} ${y}l2-7 2 7 2-5"/>`; }).join('');
+    const clouds = [95, 305, 555].map((x, i) => `<path d="M${x} ${90+i*22}q35-18 66 0t65 0"/>`).join('');
+    const guides = [120, 320, 520, 720, 920].map(x => `<path d="M620 350L${x} 650"/>`).join('');
+    this.svg = svg('0 0 1000 650', `
       <defs>
-        <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#163a5a"/><stop offset=".55" stop-color="#5b8aa6"/><stop offset="1" stop-color="#c9d9cf"/></linearGradient>
-        <linearGradient id="${id}-grass" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7a9a4e"/><stop offset="1" stop-color="#3f6232"/></linearGradient>
+        <linearGradient id="${id}-sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#173642"/><stop offset="1" stop-color="#9aa996"/></linearGradient>
+        <linearGradient id="${id}-land" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#62775b"/><stop offset="1" stop-color="#2d4b3c"/></linearGradient>
+        <linearGradient id="${id}-lane" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d8c292" stop-opacity=".45"/><stop offset="1" stop-color="#c8ac75" stop-opacity=".08"/></linearGradient>
+        <radialGradient id="${id}-sun"><stop stop-color="#f1dca2" stop-opacity=".23"/><stop offset="1" stop-color="#f1dca2" stop-opacity="0"/></radialGradient>
       </defs>
-      <rect width="640" height="430" fill="url(#${id}-sky)"/>
-      <path d="M0 214l60-40 50 22 70-56 80 50 60-30 80 44 70-52 80 46 50-26 40 26v40H0z" fill="#56718a" opacity=".7"/>
-      <path d="M0 226l90-26 100 18 120-30 110 26 100-20 120 24v30H0z" fill="#6f8a6a"/>
-      <rect y="232" width="640" height="198" fill="url(#${id}-grass)"/>
-      ${flags(8, 40, 600, 212)}
-      <path d="M${WALL.x} 430L${WALL.x - 60} ${WALL.y + 12}h120z" fill="#c9b27e" opacity=".22"/>
-      <rect x="${WALL.x - WALL.half - 30}" y="${WALL.y - 2}" width="${WALL.half * 2 + 60}" height="16" fill="#d9c79f" opacity=".55"/>
-      <g opacity=".9">${bricks}</g>
-      <rect x="${WALL.x - WALL.half - 4}" y="${WALL.y}" width="${WALL.half * 2 + 8}" height="6" fill="#6b4a2c"/>
-      <g class="af-surs">${surs}</g>
+      <rect width="1000" height="330" fill="url(#${id}-sky)"/>
+      <circle cx="835" cy="120" r="130" fill="url(#${id}-sun)"/><circle cx="835" cy="120" r="25" fill="#e6d7ae" opacity=".8"/>
+      <g class="af-clouds">${clouds}</g>
+      <path d="M0 250l85-55 57 22 102-70 113 90 98-60 105 53 115-70 80 55 80-52 165 63V330H0z" fill="#536e6c"/>
+      <path d="M0 268l130-30 101 32 120-24 109 29 125-38 125 31 125-34 165 35v75H0z" fill="#758975"/>
+      <path d="M0 302q175-44 340-4t330-4 330 3v353H0z" fill="url(#${id}-land)"/>
+      ${flags(9, 360, 925, 285)}${ger(80, 320, .8)}${ger(141, 329, .6)}
+      <g class="af-ground-lines">${guides}<path d="M0 425q500-37 1000 0M0 525q500-56 1000 0M0 625q500-75 1000 0"/></g>
+      <g class="af-grasses">${grasses}</g>
+      <path d="M220 650L365 355H875L485 650Z" fill="url(#${id}-lane)"/>
+      <path d="M325 595L618 357" class="af-distance-line"/>
+      <g transform="translate(430 512) rotate(-39)"><rect x="-48" y="-17" width="96" height="29" rx="8" fill="#203d35" opacity=".9"/><text class="af-distance-label" y="2">75 ${LABELS.m}</text></g>
+      <ellipse cx="620" cy="344" rx="300" ry="15" fill="#17342a" opacity=".4"/>
+      <path d="M342 311h556v28H342z" fill="#7d694d"/><path d="M342 311h556l-10-12H351z" fill="#b29a6b"/><path d="M342 324h556" stroke="#594d3a" stroke-width="3"/>
+      <rect x="350" y="331" width="540" height="9" rx="2" fill="#d0b888"/>
+      <g class="af-surs">${targets}</g>
+      <g class="af-target-frame"><path d="M338 291v-14h22m520 0h22v14M338 343v14h22m520 0h22v-14"/><text x="620" y="259">${LABELS.lang === 'mn' ? 'ХАЛХ СУР · 30 СУР' : 'KHALKH SUR · 30 TARGETS'}</text></g>
+      ${surJudge(307, false)}${surJudge(937, true)}
       <g class="af-marks"></g>
-      ${judge(WALL.x - WALL.half - 30, false)}${judge(WALL.x + WALL.half + 30, true)}
-      <g class="af-archer" transform="translate(96 430)">
-        <ellipse cy="-4" rx="46" ry="8" fill="#000" opacity=".3"/>
-        <path d="M-26 -6l6-74h34l8 74z" fill="#7a2f22"/><path d="M-20 -60h36" stroke="#e8b86a" stroke-width="3"/>
-        <path d="M-8 -80l10 -22 12 0 6 22z" fill="#7a2f22"/>
-        <circle cx="5" cy="-112" r="12" fill="#3a2a1c"/><path d="M-9 -116q14-20 28 0z" fill="#1d3a50"/><path d="M5 -128v-8" stroke="#c4272f" stroke-width="3"/>
-        <path d="M14 -94l40 -10" stroke="#7a2f22" stroke-width="7" stroke-linecap="round"/>
-        <path d="M58 -152q22 46 0 96" fill="none" stroke="#2b1a10" stroke-width="5" stroke-linecap="round"/>
-        <path class="af-string" d="M58 -152L30 -104L58 -56" fill="none" stroke="#f6f1e4" stroke-width="1.2"/>
-        <path class="af-nocked" d="M30 -104L72 -106" stroke="#3a2a1c" stroke-width="2.4"/>
+      <g class="af-archer">
+        <ellipse cx="205" cy="620" rx="75" ry="13" fill="#132c27" opacity=".45"/>
+        <path d="M160 611l13-89h56l15 89" fill="#314a43"/><path d="M161 608h28v14h-38q-2-9 10-14m58 0h28l11 14h-39z" fill="#26312b"/>
+        <path d="M161 544l12-106q30-22 65 3l11 102q-43 23-88 1" class="af-deel"/><path d="M170 487q32 9 70 0" stroke="#d5b67c" stroke-width="7"/>
+        <path d="M170 500l-8 41m75-41 10 43" stroke="#d5b67c" stroke-width="2" opacity=".7"/>
+        <path d="M185 444l4-30h27l7 30z" fill="#c49a72"/><circle cx="202" cy="396" r="24" fill="#c49a72"/>
+        <path d="M176 393q3-42 50-7l-3 14q-22-14-47-7" fill="#283e3d"/><path d="M175 384q25-37 53 0" stroke="#d0ad6b" stroke-width="3" fill="#31544f"/><path d="M202 367v-16" stroke="#d0ad6b" stroke-width="4"/>
+        <path d="M225 443l69-8m-110 8 69 8" stroke="#c49a72" stroke-width="13" stroke-linecap="round"/>
+        <path d="M294 359q41 76 0 152" fill="none" stroke="#5e3d25" stroke-width="9" stroke-linecap="round"/><path d="M294 359q30 76 0 152" fill="none" stroke="#c8a36c" stroke-width="3"/>
+        <path class="af-string" d="M294 359L265 437L294 511" fill="none" stroke="#e1d7b8" stroke-width="1.8"/>
+        <path class="af-nocked" d="M258 438L337 430" stroke="#3d3424" stroke-width="3"/>
+        <g transform="translate(147 459) rotate(-14)"><rect width="18" height="74" rx="7" fill="#825a3d"/><path d="M4 10V-28m6 38V-35m5 45V-25" stroke="#d7c394" stroke-width="2"/></g>
       </g>
-      <g class="af-flight"></g>
-      <g class="af-hud"><rect x="${WALL.x - 150}" y="44" width="300" height="48" rx="10" fill="#071c30" opacity=".75"/><text x="${WALL.x}" y="64" class="af-hud-big"></text><text x="${WALL.x}" y="83" class="af-hud-small"></text></g>`, 'archery');
-    this.marks = this.svg.querySelector('.af-marks');
-    this.flight = this.svg.querySelector('.af-flight');
-    this.judges = [...this.svg.querySelectorAll('.af-judge')];
-    this.hudBig = this.svg.querySelector('.af-hud-big'); this.hudSmall = this.svg.querySelector('.af-hud-small');
+      <g class="af-flight-trail"></g><g class="af-flight"></g>
+      <g class="af-actor-card" transform="translate(144 552)"><rect width="200" height="48" rx="9"/><text x="13" y="19" class="af-actor-kicker">${LABELS.lang === 'mn' ? 'ХАРВААЧ' : 'ARCHER'}</text><text x="13" y="37" class="af-actor-name"></text></g>`, 'archery');
+    this.svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    this.marks = this.svg.querySelector('.af-marks'); this.flight = this.svg.querySelector('.af-flight');
+    this.trail = this.svg.querySelector('.af-flight-trail'); this.judges = [...this.svg.querySelectorAll('.af-judge')];
     host.replaceChildren(this.svg);
   }
-  // Where an arrow ends: on the wall for a hit, in the grass in front (short), or on the ground behind (over).
-  target(s) {
-    const x = WALL.x + s.x * WALL.half;
-    if (s.hit) return [surX(s.sur), WALL.y - 7];
-    if (s.y < 0) return [WALL.x + s.x * (WALL.half + 30), WALL.y + 14 - s.y * 34];
-    return [x, WALL.y - 16 - s.y * 14];
+  mark(shot, fresh) {
+    const [x, y] = archeryTargetPoint(shot), mark = document.createElementNS(NS, 'g');
+    mark.setAttribute('class', 'af-mark ' + (shot.hit ? 'hit' : 'miss') + (fresh ? ' new' : ''));
+    mark.setAttribute('transform', `translate(${x} ${y})`);
+    mark.innerHTML = shot.hit ? '<circle class="af-flash" r="13"/><circle class="af-impact-ring" r="8"/><path d="M0 0l-16 15" stroke="#e9d3a1" stroke-width="2"/>'
+      : '<circle r="9" class="af-miss-ring"/><path d="M-4-4l8 8m-8 0 8-8" stroke="#ed9073" stroke-width="2"/>';
+    this.marks.append(mark);
   }
-  mark(s, fresh) {
-    const [x, y] = this.target(s), g = document.createElementNS(NS, 'g');
-    g.setAttribute('class', 'af-mark ' + (s.hit ? 'hit' : 'miss') + (fresh ? ' new' : ''));
-    g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-    g.innerHTML = s.hit
-      ? `<circle r="9" class="af-flash"/><path d="M0 0l-9 9" stroke="#3a2a1c" stroke-width="1.8"/>`
-      : `<path d="M0 0l-8 7" stroke="#3a2a1c" stroke-width="1.8"/><path d="M-8 7l-3 1 1-3z" fill="#f4dba4"/><text y="-6" class="af-x">✕</text>`;
-    this.marks.append(g);
+  knock(index) {
+    const target = this.svg.querySelector(`.af-sur[data-i="${index}"]`);
+    target.classList.remove('knock'); void target.getBBox(); target.classList.add('knock');
+    clearTimeout(target._timer); target._timer = setTimeout(() => target.classList.remove('knock'), 1400);
+    this.judges.forEach(judge => { judge.classList.add('cheer'); clearTimeout(judge._timer); judge._timer = setTimeout(() => judge.classList.remove('cheer'), 1450); });
   }
-  knock(i) {
-    const sur = this.svg.querySelector(`.af-sur[data-i="${i}"]`); if (!sur) return;
-    sur.classList.remove('knock'); void sur.getBBox?.(); sur.classList.add('knock');
-    clearTimeout(sur._t); sur._t = setTimeout(() => sur.classList.remove('knock'), 1500);
-    this.judges.forEach(j => { j.classList.add('cheer'); clearTimeout(j._t); j._t = setTimeout(() => j.classList.remove('cheer'), 1600); });
-  }
-  fly(s, done) {
-    const [x1, y1] = this.target(s), x0 = 168, y0 = 324, cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - 120;
+  fly(shot, done) {
+    const [x1, y1] = archeryTargetPoint(shot), x0 = 321, y0 = 434, cx = (x0 + x1) / 2, cy = Math.min(y0, y1) - 150;
+    const path = document.createElementNS(NS, 'path'); path.setAttribute('d', `M${x0} ${y0}Q${cx} ${cy} ${x1} ${y1}`); this.trail.replaceChildren(path);
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return done();
-    const a = document.createElementNS(NS, 'g');
-    a.innerHTML = '<path d="M-14 0h18" stroke="#2b1a10" stroke-width="2.2"/><path d="M4 0l-5-3v6z" fill="#2b1a10"/><path d="M-14 0l-4-3m4 3l-4 3" stroke="#f4dba4" stroke-width="1.6"/>';
-    this.flight.append(a);
-    this.svg.classList.add('shooting');
-    const t0 = performance.now(), dur = 760;
+    const arrow = document.createElementNS(NS, 'g');
+    arrow.innerHTML = '<path d="M-23 0h29" stroke="#fff0bf" stroke-width="2.5"/><path d="M6 0l-7-4v8z" fill="#edd7a4"/><path d="M-21 0l-6-4m6 4-6 4" stroke="#d98767" stroke-width="2"/>';
+    this.flight.append(arrow); this.svg.classList.add('shooting');
+    const started = performance.now(), token = ++this.animationToken;
     const step = now => {
-      const t = Math.min(1, (now - t0) / dur), u = 1 - t;
-      const x = u * u * x0 + 2 * u * t * cx + t * t * x1, y = u * u * y0 + 2 * u * t * cy + t * t * y1;
-      const dx = 2 * u * (cx - x0) + 2 * t * (x1 - cx), dy = 2 * u * (cy - y0) + 2 * t * (y1 - cy);
-      const k = 1 - t * .55; // smaller as it flies away
-      a.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(Math.atan2(dy, dx) * 180 / Math.PI).toFixed(1)}) scale(${k.toFixed(2)})`);
-      if (t < 1) requestAnimationFrame(step); else { a.remove(); this.svg.classList.remove('shooting'); done(); }
+      if (token !== this.animationToken || !this.svg.isConnected) return;
+      const t = Math.min(1, (now - started) / 700), u = 1 - t;
+      const x = u*u*x0 + 2*u*t*cx + t*t*x1, y = u*u*y0 + 2*u*t*cy + t*t*y1;
+      const dx = 2*u*(cx-x0)+2*t*(x1-cx), dy = 2*u*(cy-y0)+2*t*(y1-cy);
+      arrow.setAttribute('transform', `translate(${x} ${y}) rotate(${Math.atan2(dy,dx)*180/Math.PI}) scale(${1-t*.35})`);
+      if (t < 1) this.animation = requestAnimationFrame(step);
+      else { arrow.remove(); this.svg.classList.remove('shooting'); done(); }
     };
-    requestAnimationFrame(step);
+    this.animation = requestAnimationFrame(step);
   }
   update(state) {
     if (!state) return;
-    const en = LABELS.lang === 'en', shots = state.shots || [];
-    const key = state.gender;
-    if (key !== this.key || shots.length < this.count) { this.marks.replaceChildren(); this.count = 0; this.key = key; }
-    const shooter = state.current || state.winner, wind = `${state.wind < 0 ? '←' : state.wind > 0 ? '→' : '·'} ${Math.abs(state.wind).toFixed(1)} ${LABELS.ms}`;
-    this.hudBig.textContent = `${state.distance} ${LABELS.m} · ${state.gender === 'male' ? LABELS.men : LABELS.women} · ${state.done ? LABELS.finished : `${LABELS.round} ${state.round + 1}/${state.rounds}`}`;
-    this.hudSmall.textContent = `${shooter ? (state.done ? '🏆 ' : '🏹 ') + (en ? shooter.en : shooter.name) + ' · ' : ''}${LABELS.wind} ${wind}`;
-    if (shots.length === this.count) return;
-    // Keep only the marks of the archer who shot last, in that round.
-    const lastShot = shots.at(-1), group = shots.filter(s => s.archer === lastShot.archer && s.round === lastShot.round);
-    const groupKey = this.group = `${key}-${lastShot.archer}-${lastShot.round}`, n = shots.length;
-    const fresh = shots.length - this.count === 1 && this.count > 0 || shots.length === 1;
+    this.svg.setAttribute('viewBox', state.cameraMode === 'target' ? '250 150 750 487.5' : '0 0 1000 650');
+    this.svg.dataset.camera = state.cameraMode ?? 'field';
+    this.svg.dataset.gender = state.gender;
+    this.svg.querySelector('.af-distance-label').textContent = state.distance + ' ' + LABELS.m;
+    const last = state.shots.at(-1), shooter = state.archers.find(a => a.id === last?.archer) ?? state.current ?? state.winner;
+    this.svg.querySelector('.af-actor-name').textContent = shooter ? (LABELS.lang === 'mn' ? shooter.name : shooter.en) : '';
+    const newRun = this.key !== state.runId;
+    if (newRun) {
+      this.key = state.runId; this.count = -1; this.marks.replaceChildren(); this.trail.replaceChildren();
+      this.svg.querySelectorAll('.af-sur.knock, .af-judge.cheer').forEach(node => { clearTimeout(node._timer); node.classList.remove('knock', 'cheer'); });
+    }
+    if (this.count === state.completedShots) return;
+    const fresh = !newRun && this.count >= 0 && state.completedShots > this.count;
+    this.count = state.completedShots; this.animationToken++; cancelAnimationFrame(this.animation); this.flight.replaceChildren(); this.svg.classList.remove('shooting');
     this.marks.replaceChildren();
-    group.slice(0, fresh ? -1 : group.length).forEach(s => this.mark(s, false));
-    this.count = shots.length;
-    if (fresh) this.fly(lastShot, () => { if (this.group === groupKey && this.count >= n) this.mark(lastShot, true); if (lastShot.hit) this.knock(lastShot.sur); });
+    const volley = state.volley ?? [], key = this.group = `${state.runId}-${last?.archer}-${last?.round}`;
+    volley.slice(0, fresh ? -1 : volley.length).forEach(shot => this.mark(shot, false));
+    if (last && fresh) this.fly(last, () => { if (this.group !== key) return; this.mark(last, true); if (last.hit) this.knock(last.sur); });
   }
 }
