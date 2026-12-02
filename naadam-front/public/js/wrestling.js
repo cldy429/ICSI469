@@ -43,7 +43,6 @@ export class WrestlingTracker {
     this.panel = find('#wt-pair-panel');
     this.closeButton = find('#wt-close');
     this.phase = find('#wt-phase');
-    this.fullscreen = find('#wt-fullscreen');
     this.rankLegend = find('#wt-rank-legend');
     this.crowdMeter = find('#wt-crowd-meter');
     this.dataStatus = find('#wt-data-status');
@@ -83,17 +82,6 @@ export class WrestlingTracker {
     root.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !this.panel.hidden) { event.preventDefault(); this.closePanel(true); }
     });
-    this.setupFullscreen();
-  }
-
-  setupFullscreen() {
-    this.fullscreen.hidden = !document.fullscreenEnabled;
-    this.fullscreen.onclick = async () => {
-      try {
-        if (document.fullscreenElement === this.root) await document.exitFullscreen();
-        else await this.root.requestFullscreen();
-      } catch (error) { console.warn('Could not toggle stadium fullscreen', error); }
-    };
   }
 
   sync(active) {
@@ -212,8 +200,7 @@ export class WrestlingTracker {
     this.panel.hidden = false;
     this.pickProfile(bout.wrestlers[Number(marker.dataset.side)].id);
   }
-  async pickProfile(id) {
-    if (document.fullscreenElement === this.root) await document.exitFullscreen();
+  pickProfile(id) {
     this.onPick(id);
   }
   closePanel(restoreFocus = false) {

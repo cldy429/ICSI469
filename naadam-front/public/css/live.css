@@ -554,7 +554,7 @@ html[data-theme="light"] {
 .lv-screen-top .lv-live-badge { background: #e0524a; display: inline-flex; align-items: center; }
 .lv-screen-top .lv-live-badge i { background: #fff; animation: none; }
 .lv-live-time { font-variant-numeric: tabular-nums; }
-.lv-live-sim { margin-left: auto; color: #f4dba4 !important; }
+.lv-live-sim { margin-left: auto; color: #f4dba4; }
 .lv-lower { position: absolute; z-index: 3; left: 14px; bottom: 14px; max-width: calc(100% - 28px); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 10px 16px; border-radius: 12px; background: linear-gradient(90deg, rgba(4, 16, 28, .9), rgba(4, 16, 28, .65)); border-left: 4px solid #e0524a; color: #fff; font-size: 14px; pointer-events: none; }
 .lv-lower:empty { display: none; }
 .lv-lower span { color: #f4dba4; font-weight: 800; font-size: 12px; }

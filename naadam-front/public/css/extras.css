@@ -206,6 +206,16 @@ html[data-theme="light"] .tt-rays { transform: rotate(90deg) scale(.4); opacity:
 @keyframes tt-pop { 40% { scale: .75; } 100% { scale: 1; } }
 /* Шилжилт: View Transition (тойрог тэлэх) эсвэл өнгө зөөлөн солигдох */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.theme-vt::view-transition-group(root) { animation: none; }
+html.theme-vt::view-transition-old(root) { z-index: 1; }
+html.theme-vt::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-reveal .65s cubic-bezier(.4, 0, .2, 1) both;
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--theme-x) var(--theme-y)); }
+  to { clip-path: circle(var(--theme-radius) at var(--theme-x) var(--theme-y)); }
+}
 html.theme-fade, html.theme-fade *, html.theme-fade *::before, html.theme-fade *::after {
   transition: background-color .6s ease, color .6s ease, border-color .6s ease, fill .6s ease, stroke .6s ease, box-shadow .6s ease !important;
 }
@@ -306,23 +316,7 @@ html[data-theme="light"] .footer-mark span { color: #5b6b73; }
 html[data-theme="light"] .canvas-wrap { --goldLight: #f4dba4; --gold: #d7b16d; }
 html[data-theme="light"] .sport-card { --goldLight: #f4dba4; --gold: #d7b16d; }
 
-/* Light горимд splash-ийн хаалга цайвар */
-html[data-theme="light"] .splash { color: #14283a; }
-html[data-theme="light"] .splash-door {
-  background:
-    repeating-linear-gradient(100deg, transparent, transparent 91px, rgba(154, 106, 38, .06) 92px, transparent 93px),
-    radial-gradient(ellipse at 50% 45%, #f2dcb4 0, transparent 60%),
-    linear-gradient(135deg, #fbf6ee, #f4ebdc 54%, #ecdfc9);
-}
-html[data-theme="light"] .splash-script span {
-  background-image: linear-gradient(180deg, #4a3220 0%, #2a1a0e 55%, #6b3a12 100%);
-  filter: url(#splash-brush);
-}
-html[data-theme="light"] .splash-script span:nth-child(3) { background-image: linear-gradient(180deg, #3a2414 0%, #8a2f2a 60%, #b7413c 100%); }
-
-html[data-theme="light"] .splash-title em { color: #8a5a1c; }
-html[data-theme="light"] .splash-sub { color: #5b6b73; }
-html[data-theme="light"] .splash-hint { color: #8a5a1c; border-color: rgba(138, 90, 28, .5); }
+/* Splash keeps its original navy backdrop and gold ink in both site themes. */
 
 /* Sticky header — гүйлгэхэд header дээрээ тогтож дагана; доош гүйлгэсэн үед нарийсч, сүүдэртэй болно. */
 html { scroll-padding-top: 96px; }

@@ -1,0 +1,381 @@
+/* Naadam identity: warm paper, copper red, indigo and restrained textile borders. */
+:root, html[data-theme="light"] {
+  --na-paper: #f2ecde; --na-surface: #fbf8ef; --na-panel: #f7f1e5; --na-ink: #263e49;
+  --na-muted: #78796b; --na-red: #a04732; --na-red-hover: #823723; --na-blue: #294d60;
+  --na-accent: #a04732; --na-line: #d5c9b1; --na-soft: #e7dfcf;
+  --navy: var(--na-paper); --navy2: var(--na-surface); --cream: var(--na-ink); --white: var(--na-ink);
+  --gold: var(--na-accent); --goldLight: var(--na-accent); --red: var(--na-red); --line: var(--na-line); --muted: var(--na-muted);
+  --lv-bg: var(--na-paper); --lv-card: var(--na-surface); --lv-card-solid: var(--na-surface);
+  --lv-border: var(--na-line); --lv-text: var(--na-ink); --lv-muted: var(--na-muted); --lv-accent: var(--na-accent);
+  --lv-radius: 2px; --lv-shadow: none;
+}
+html[data-theme="dark"] {
+  --na-paper: #222c2c; --na-surface: #293535; --na-panel: #2c3938; --na-ink: #ebe1cb;
+  --na-muted: #b4b5a4; --na-red: #a9523c; --na-red-hover: #bd6347; --na-blue: #9fb9b8;
+  --na-accent: #deb58e; --na-line: #53605a; --na-soft: #35403c;
+  --navy: var(--na-paper); --navy2: var(--na-surface); --cream: var(--na-ink); --white: var(--na-ink);
+  --gold: var(--na-accent); --goldLight: var(--na-accent); --red: var(--na-red); --line: var(--na-line); --muted: var(--na-muted);
+  --lv-bg: var(--na-paper); --lv-card: var(--na-surface); --lv-card-solid: var(--na-surface);
+  --lv-border: var(--na-line); --lv-text: var(--na-ink); --lv-muted: var(--na-muted); --lv-accent: var(--na-accent);
+}
+html[data-theme] body { background: var(--na-paper); color: var(--na-ink); }
+html[data-theme] .app { max-width: none; }
+html[data-theme] .app::before { content: none; }
+::selection { background: #a0473233; color: inherit; }
+html[data-theme] :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--na-blue); outline-offset: 4px; }
+html[data-theme] .top-line { height: 6px; background: var(--na-red); }
+html[data-theme] .topbar, html[data-theme] .topbar.scrolled { height: 80px; padding: 0 max(4.8vw, 24px); border-bottom: 1px solid var(--na-line); background: var(--na-paper); color: var(--na-ink); backdrop-filter: none; box-shadow: none; }
+html[data-theme] .brand { gap: 12px; }
+html[data-theme] .brand-symbol { width: 40px; height: 40px; color: var(--na-red); }
+html[data-theme] .brand-symbol svg { width: 100%; height: 100%; }
+html[data-theme] .brand-word { font: 600 25px/1.1 var(--serif); letter-spacing: .09em; }
+.brand-word small { display: block; margin-top: 7px; font: 400 8px var(--sans); letter-spacing: .06em; color: var(--na-muted); }
+html[data-theme] .nav { gap: 30px; margin-inline: auto; }
+html[data-theme] .nav-link { font-size: 12px; font-weight: 500; letter-spacing: 0; color: var(--na-muted); }
+html[data-theme] .nav-link:hover, html[data-theme] .nav-link.active { color: var(--na-accent); }
+html[data-theme] .nav-link::after { background: var(--na-red); height: 2px; bottom: -18px; }
+html[data-theme] .nav-link.active::before { content: ''; position: absolute; bottom: -20px; left: calc(50% - 3px); width: 6px; height: 6px; background: var(--na-red); transform: rotate(45deg); }
+html[data-theme] .stream-dot { width: 5px; height: 5px; background: var(--na-red); animation: none; box-shadow: none; }
+html[data-theme] .top-actions { gap: 8px; }
+html[data-theme] .icon-button { border: 1px solid var(--na-line); border-radius: 2px; width: 34px; height: 34px; color: var(--na-blue); background: transparent; box-shadow: none; }
+html[data-theme] .icon-button[aria-pressed="true"] { background: var(--na-soft); }
+html[data-theme] .menu-toggle { display: none; }
+.na-demo-label { padding: 4px 7px; color: var(--na-muted); border: 1px solid var(--na-line); font-size: 8px; letter-spacing: .04em; }
+html[data-theme] .ls-button { min-height: 34px; padding: 5px 8px; gap: 5px; border-radius: 2px; border: 1px solid var(--na-line); background: transparent; color: var(--na-blue); box-shadow: none; }
+html[data-theme] .ls-globe, html[data-theme] .ls-name { display: none; }
+html[data-theme] .ls-code { font-size: 9px; }
+html[data-theme] .ls-menu { background: var(--na-surface); border: 1px solid var(--na-line); border-radius: 2px; box-shadow: 0 8px 20px #16211c15; }
+html[data-theme] .ls-menu li { color: var(--na-ink); border-radius: 0; }
+html[data-theme] .ls-menu li:is(:hover, [aria-selected="true"]) { background: var(--na-soft); }
+html[data-theme] .ls-badge { border-radius: 2px; background: var(--na-soft); color: var(--na-blue); }
+html[data-theme] .mobile-nav { background: var(--na-surface); border-color: var(--na-line); color: var(--na-ink); }
+html[data-theme] .mobile-nav a { border-color: var(--na-line); font-size: 13px; }
+html[data-theme] .sport-page { padding-inline: max(4.8vw, 24px); background: var(--na-paper); }
+html[data-theme] .page-heading { margin-bottom: 28px; }
+html[data-theme] .page-heading h2 { font: 600 clamp(34px, 4vw, 55px)/1.2 var(--serif); letter-spacing: -.04em; }
+html[data-theme] .page-heading p { color: var(--na-muted); font-size: 12px; }
+html[data-theme] :is(.micro-label, .lv-kicker) { color: var(--na-accent); font-size: 9px; letter-spacing: .13em; font-weight: 600; }
+html[data-theme] :is(.race-heading-status, .arch-heading-status) { gap: 20px; }
+html[data-theme] :is(.race-total-badge, .arch-total-badge) { font: 500 30px var(--serif); color: var(--na-blue); }
+html[data-theme] :is(.race-total-badge small, .arch-total-badge small) { font: 500 8px var(--sans); }
+
+/* One button grammar across navigation, profiles and sport controls. */
+html[data-theme] :is(.btn, .lv-btn, .na-button) { display: inline-flex; align-items: center; justify-content: center; gap: 22px; min-height: 44px; padding: 12px 19px; position: relative; border: 1px solid var(--na-line); border-radius: 2px; background: var(--na-surface); color: var(--na-ink); font: 600 11px var(--sans); letter-spacing: .02em; box-shadow: none; text-shadow: none; transform: none; transition: background .18s, border-color .18s; }
+html[data-theme] :is(.btn-primary, .lv-btn.red, .na-button-primary) { background: var(--na-red); color: #fff2d7; border-color: var(--na-red); clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px)); }
+html[data-theme] :is(.btn-primary, .lv-btn.red, .na-button-primary)::before { content: ''; position: absolute; inset: 4px; border: 1px solid #f9e2b259; pointer-events: none; }
+html[data-theme] :is(.btn-primary, .lv-btn.red, .na-button-primary):hover { background: var(--na-red-hover); }
+html[data-theme] :is(.btn-ghost, .lv-btn.ghost) { background: transparent; color: var(--na-ink); border-color: var(--na-line); }
+html[data-theme] :is(.btn, .lv-btn):hover { transform: none; box-shadow: none; }
+html[data-theme] :is(.viewer-control, .age-tab, .arch-demo-controls button, .arch-camera button, .wt-rounds button) { border-radius: 2px; box-shadow: none; font-weight: 500; }
+html[data-theme] :is(.lv-live-cta i, .lv-watch i) { display: none; }
+.na-knot { width: 25px; height: 25px; flex-shrink: 0; }
+.na-sport-icon { width: 29px; height: 29px; flex-shrink: 0; }
+.na-eyebrow { display: flex; align-items: center; gap: 10px; font: 500 9px var(--sans); letter-spacing: .14em; color: var(--na-accent); }
+
+/* Home is an editorial gateway, not a subscription landing page. */
+.na-home-hero { max-width: 1600px; margin: 0 auto; padding: 60px max(4.8vw, 24px) 58px; display: grid; grid-template-columns: .92fr 1.08fr; align-items: center; gap: clamp(30px, 5.5vw, 90px); }
+.na-hero-copy { padding-block: 12px; }
+.na-hero-copy > .na-eyebrow { margin: 0 0 28px; }
+.na-hero-copy h1 { margin: 0 0 24px; color: var(--na-blue); font: 600 clamp(48px, 5.15vw, 80px)/1.17 var(--serif); letter-spacing: -.055em; text-shadow: none; }
+.na-hero-copy h1 em { color: var(--na-accent); font-style: normal; }
+.na-hero-description { max-width: 345px; color: var(--na-muted); font-size: 13px; line-height: 1.95; margin: 0 0 30px; }
+.na-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; }
+.na-text-link { min-height: 44px; padding: 8px 0; border: 0; background: transparent; font: 500 10px var(--sans); color: var(--na-blue); }
+.na-text-link span { margin-left: 12px; }
+.na-hero-figure { margin: 0; min-width: 0; }
+.na-photo-frame { position: relative; padding: 7px; border: 1px solid var(--na-line); background: var(--na-surface); }
+.na-photo-frame::after { content: ''; position: absolute; bottom: -18px; left: 20px; right: 20px; height: 12px; background: url('../assets/naadam-border.svg') repeat-x center; opacity: .72; }
+.na-photo-frame img { display: block; width: 100%; height: auto; aspect-ratio: 1.3; object-fit: cover; object-position: 62% center; }
+.na-photo-seal { position: absolute; top: -17px; right: 20px; padding: 13px 9px; height: 104px; min-width: 38px; writing-mode: vertical-lr; text-orientation: mixed; font: 21px 'Noto Sans Mongolian', serif; color: #f4e5c9; background: var(--na-red); border: 3px double #f2d4a266; }
+.na-hero-figure figcaption { display: flex; justify-content: space-between; gap: 10px; margin-top: 30px; color: var(--na-muted); font-size: 8px; line-height: 1.6; }
+.na-hero-figure figcaption a { text-align: right; }
+.na-home-section { max-width: 1600px; margin: 0 auto; padding: 30px max(4.8vw, 24px) 45px; scroll-margin-top: 100px; }
+.na-section-heading { display: flex; justify-content: space-between; gap: 30px; align-items: end; margin-bottom: 26px; }
+.na-section-heading h2 { margin: 10px 0 0; font: 500 31px/1.35 var(--serif); letter-spacing: -.035em; color: var(--na-blue); }
+.na-section-heading > p { color: var(--na-muted); font-size: 10px; line-height: 1.8; margin: 0 0 5px; }
+.na-sport-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 25px; }
+.na-sport-card { display: block; min-width: 0; }
+.na-sport-photo { position: relative; border: 1px solid var(--na-line); padding: 4px; }
+.na-sport-photo img { display: block; width: 100%; height: auto; aspect-ratio: 1.75; object-fit: cover; transition: opacity .2s; }
+.na-sport-card:hover .na-sport-photo img { opacity: .88; }
+.na-sport-number { position: absolute; top: 12px; left: 12px; background: var(--na-paper); color: var(--na-accent); font: 500 10px var(--serif); padding: 6px 8px; }
+.na-sport-card-title { display: flex; align-items: center; gap: 10px; margin: 18px 0 11px; color: var(--na-blue); }
+.na-sport-card-title h3 { font: 500 22px/1.3 var(--serif); margin: 0; letter-spacing: -.03em; }
+.na-entry-arrow { margin-left: auto; color: var(--na-accent); font-size: 17px; }
+.na-sport-card > p { border-top: 1px solid var(--na-line); padding-top: 12px; margin: 0; color: var(--na-muted); font-size: 10px; }
+.na-directory { margin-top: 12px; padding-top: 40px; padding-bottom: 40px; background: var(--na-panel); border-block: 1px solid var(--na-line); }
+.na-champion-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 30px; }
+.na-champion { display: flex; align-items: center; gap: 13px; min-width: 0; padding: 16px 0; border: 0; border-bottom: 1px solid var(--na-line); background: transparent; text-align: left; color: var(--na-ink); }
+.na-directory-number { color: var(--na-accent); font: 400 11px var(--serif); width: 20px; }
+.na-champion > span:nth-child(2) { display: grid; gap: 5px; min-width: 0; }
+.na-champion b { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.na-champion small { color: var(--na-muted); font-size: 9px; }
+.na-champion:hover b { color: var(--na-accent); }
+.na-discussion { border-block: 1px solid var(--na-line); margin-top: 12px; }
+.na-discussion > summary { display: flex; gap: 20px; align-items: center; padding: 21px 0; font: 500 20px var(--serif); cursor: pointer; list-style: none; color: var(--na-blue); }
+.na-discussion > summary::-webkit-details-marker, .na-sources > summary::-webkit-details-marker { display: none; }
+.na-discussion > summary span { font: 400 10px var(--sans); color: var(--na-muted); margin-left: auto; }
+.na-discussion > summary::after { content: '+'; font: 400 20px var(--serif); color: var(--na-accent); }
+.na-discussion[open] > summary::after { content: '−'; }
+.na-discussion-body { padding: 8px 0 26px; }
+
+/* Common paper panels around the three visual fields. */
+html[data-theme] :is(.race-main, .racing-aside, .wrestling-visual, .archery-visual, .archery-panel, .lv-panel) { background: var(--na-surface); border: 1px solid var(--na-line); border-radius: 2px; box-shadow: none; color: var(--na-ink); }
+html[data-theme] :is(.race-main, .wrestling-visual, .archery-visual) .viewer-bar { background: var(--na-panel); border-bottom: 1px solid var(--na-line); }
+html[data-theme] :is(.race-main, .wrestling-visual, .archery-visual) .viewer-title { color: var(--na-blue); font-weight: 500; }
+html[data-theme] :is(.race-main, .wrestling-visual, .archery-visual) .viewer-title .live-flag { color: var(--na-blue); }
+html[data-theme] :is(.race-main, .wrestling-visual, .archery-visual) .viewer-title > span:last-child { color: var(--na-muted); }
+html[data-theme] .viewer-control { background: transparent; border: 1px solid var(--na-line); color: var(--na-blue); }
+html[data-theme] :is(.race-search input, .race-search select, .arch-search input, .arch-demo-controls select, .lv-form input, .lv-form textarea) { color: var(--na-ink); background: var(--na-paper); border: 1px solid var(--na-line); border-radius: 2px; }
+html[data-theme] :is(.race-search input, .arch-search input, .lv-form input, .lv-form textarea)::placeholder { color: var(--na-muted); }
+html[data-theme] :is(.age-tab, .arch-gender button, .arch-camera button, .arch-demo-controls button) { color: var(--na-blue); border-radius: 2px; }
+html[data-theme] :is(.age-tab.active, .arch-gender button.active) { background: var(--na-blue); color: var(--na-paper); border-color: var(--na-blue); }
+html[data-theme] .arch-gender { border: 1px solid var(--na-line); border-radius: 2px; }
+html[data-theme] .arch-camera { border: 1px solid var(--na-line); border-radius: 2px; }
+html[data-theme] .arch-camera button[aria-pressed="true"] { background: var(--na-soft); color: var(--na-red); }
+html[data-theme] :is(.race-selected, .arch-selected, .race-timeline, .arch-demo-timeline) { background: var(--na-panel); border-color: var(--na-line); }
+html[data-theme] :is(.race-selected-title h3, .race-selected-stats b, .race-selected-people b, .arch-selected-top h3, .arch-selected-stats b, .arch-now > b, .racing-aside .leader-name b, .arch-person b, .archery-panel .arch-row strong) { color: var(--na-ink); }
+html[data-theme] :is(.race-selected-title p, .race-selected-title small, .race-selected-stats small, .race-selected-people, .race-selected-people small, .arch-selected-top small, .arch-selected > p, .arch-selected-stats small, .arch-profile-demo, .arch-person small, .racing-aside .leader-name small, .racing-aside .leader-value small, .arch-now > small) { color: var(--na-muted); }
+html[data-theme] :is(.racing-aside .leader-value, .arch-selected-top p, .arch-selected-rounds > span, .archery-panel .arch-row strong small, .arch-demo-timeline > div > b, .race-timeline .timeline-top strong, .racing-aside .aside-footer b) { color: var(--na-accent); }
+html[data-theme] :is(.arch-demo-timeline > div, .race-timeline .timeline-top, .race-timeline .timeline-foot, .racing-aside .aside-footer small, .arch-demo-note) { color: var(--na-muted); }
+html[data-theme] :is(.racing-aside .leader-row, .arch-row) { background: transparent; border: 0; border-bottom: 1px solid var(--na-line); border-radius: 0; }
+html[data-theme] :is(.racing-aside .leader-row.selected, .arch-row[aria-pressed="true"], .arch-row.current) { background: var(--na-soft); border-color: var(--na-line); }
+html[data-theme] :is(.arch-place, .racing-aside .leader-rank, .racing-aside .podium-rank .leader-rank) { color: var(--na-blue); }
+html[data-theme] .racing-aside .horse-dot { border-radius: 2px; }
+html[data-theme] :is(.race-horse-emblem, .arch-person-emblem) { border-radius: 2px; }
+html[data-theme] .arch-demo-controls #reset-shots { background: var(--na-red); color: #fff2d7; border-color: var(--na-red); }
+html[data-theme] .arch-selected-top > button { color: var(--na-blue); border-color: var(--na-line); border-radius: 2px; }
+html[data-theme] :is(.arch-selected-rounds > span, .arch-arrows span) { border-radius: 2px; }
+html[data-theme] .archery-panel .arch-arrows span.hit { color: var(--na-red); background: var(--na-soft); border-color: var(--na-accent); }
+html[data-theme] .arch-panel-heading h3 { font-weight: 500; font-size: 25px; }
+html[data-theme] :is(.racing-aside .aside-heading h3, .arch-board-heading h4) { color: var(--na-blue); font-weight: 500; }
+
+/* Stadium controls use the same paper and ink as the other fields. */
+html[data-theme] #page-wrestling { padding-top: 30px; }
+html[data-theme] .wrestling-tracker { --wt-nav-height: 86px; --wt-gutter: max(4.8vw, 24px); }
+html[data-theme] :is(.wt-tournament-hud, .wt-crowd-meter, .wt-pair-panel) { --wt-line: var(--na-line); --wt-gold: var(--na-accent); color: var(--na-ink); background: var(--na-panel); border: 1px solid var(--na-line); border-top: 2px solid var(--na-red); border-radius: 2px; backdrop-filter: none; box-shadow: none; }
+html[data-theme] :is(.wt-hud-heading b, .wt-hud-counts b, #wt-time, #wt-crowd-value, .wt-wrestler-info b) { color: var(--na-ink); }
+html[data-theme] :is(.wt-hud-counts, #wt-connection, .wt-wrestler-info [data-rank-title], .wt-wrestler [data-position]) { color: var(--na-muted); }
+html[data-theme] .wt-hud-controls select { background: var(--na-surface); color: var(--na-ink); border-color: var(--na-line); border-radius: 2px; }
+html[data-theme] .wt-control { background: transparent; color: var(--na-blue); border-color: var(--na-line); border-radius: 2px; }
+html[data-theme] .wt-wrestler { color: var(--na-ink); background: transparent; }
+html[data-theme] .wt-tournament-panel { padding: 28px 0; border: 0; border-radius: 0; background: transparent; }
+html[data-theme] .wt-tournament-heading h3 { font: 500 24px var(--serif); color: var(--na-blue); }
+html[data-theme] .wt-rounds button { color: var(--na-muted); background: transparent; border-color: var(--na-line); border-radius: 2px; }
+html[data-theme] .wt-rounds button[data-status="finished"] { color: var(--na-blue); }
+html[data-theme] .wt-rounds button:is([data-status="current"], [aria-pressed="true"]) { background: var(--na-red); border-color: var(--na-red); color: #fff1d6; }
+html[data-theme] .wt-results li { padding: 14px 6px; border: 0; border-bottom: 1px solid var(--na-line); border-radius: 0; background: transparent; }
+html[data-theme] .wt-results button.wt-result-winner { color: var(--na-accent); }
+
+/* Live is a field and its notes, without invented audience numbers or offers. */
+html[data-theme] .lv-live { grid-template-columns: minmax(0, 1fr) 310px; gap: 22px; }
+html[data-theme] .lv-live-tabs { gap: 7px; margin-bottom: 17px; }
+html[data-theme] .lv-live-tabs button { display: inline-flex; gap: 8px; align-items: center; padding: 10px 16px; background: transparent; border: 1px solid var(--na-line); border-radius: 2px; color: var(--na-blue); font-size: 11px; box-shadow: none; }
+html[data-theme] .lv-live-tabs button .na-sport-icon { width: 22px; height: 22px; }
+html[data-theme] .lv-live-tabs button[aria-selected="true"] { background: var(--na-blue); color: var(--na-paper); border-color: var(--na-blue); }
+html[data-theme] .lv-screen { border-radius: 2px; border: 1px solid var(--na-line); box-shadow: none; }
+html[data-theme] .lv-screen-top > span { border-radius: 2px; backdrop-filter: none; background: #eee6d7ed; color: #294652; font-size: 9px; font-weight: 500; }
+html[data-theme] .lv-screen-top .lv-live-badge { background: #a04732; color: #fff2d7; }
+html[data-theme] .lv-lower { background: #f5eddbef; color: #294652; border-radius: 0; box-shadow: none; border-left: 3px solid #a04732; backdrop-filter: none; font-size: 10px; }
+html[data-theme] .lv-lower b, html[data-theme] .lv-lower span { color: #294652; }
+html[data-theme] .lv-panel { padding: 22px; }
+html[data-theme] .lv-live-bottom { grid-template-columns: 1fr; margin-top: 30px; }
+html[data-theme] .lv-score :is(b, em), html[data-theme] .lv-kpis b { color: var(--na-ink); }
+html[data-theme] .lv-kpis small { color: var(--na-muted); }
+html[data-theme] .lv-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-theme] .lv-kpis > div { min-width: 0; border: 0; border-left: 1px solid var(--na-line); border-radius: 0; padding: 4px 0 4px 12px; background: transparent; }
+html[data-theme] .lv-kpis b { font: 600 30px var(--serif); }
+html[data-theme] .lv-kpis small { display: block; margin-top: 7px; font-size: 9px; line-height: 1.7; }
+html[data-theme] .lv-race-list li { border-radius: 0; border-bottom: 1px solid var(--na-line); }
+html[data-theme] .lv-race-list li.on, html[data-theme] .lv-race-list li:hover { background: var(--na-soft); }
+html[data-theme] .lv-log li { border-color: var(--na-line); color: var(--na-ink); font-size: 10px; }
+html[data-theme] .lv-log time { color: var(--na-muted); }
+html[data-theme] .lv-comments { gap: 22px; align-items: start; }
+html[data-theme] .lv-form { align-content: start; }
+html[data-theme] .lv-form input { height: 44px; }
+html[data-theme] .lv-form textarea { min-height: 110px; }
+html[data-theme] .lv-form input, html[data-theme] .lv-form textarea { border-radius: 2px; }
+html[data-theme] .lv-comment { border-color: var(--na-line); color: var(--na-ink); }
+html[data-theme] .lv-comment p { color: var(--na-ink); font-size: 12px; }
+html[data-theme] .lv-comment { background: transparent; border-radius: 0; border-bottom: 1px solid var(--na-line); }
+html[data-theme] .lv-avatar:not(.has-photo) { background: var(--na-blue); color: var(--na-paper); border-radius: 2px; box-shadow: none; }
+html[data-theme] .lv-avatar.has-photo { position: relative; overflow: hidden; border-radius: 2px; border-color: #f6e4c58c; background: #294d60; color: #fff0d5; box-shadow: none; }
+.lv-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+html[data-theme] .lv-comment .lv-avatar:not(.has-photo) { background: var(--na-blue); color: var(--na-paper); border-radius: 2px; }
+html[data-theme] .lv-topic, html[data-theme] .lv-comment time { color: var(--na-muted); }
+html[data-theme] .lv-like { color: var(--na-accent); background: transparent; }
+html[data-theme] .lv-comment-filters button { border: 1px solid var(--na-line); background: transparent; border-radius: 2px; color: var(--na-muted); }
+html[data-theme] .lv-comment-filters button[aria-pressed="true"] { background: var(--na-blue); color: var(--na-paper); border-color: var(--na-blue); }
+html[data-theme] .lv-drawer { background: var(--na-surface); border-left: 3px solid var(--na-red); color: var(--na-ink); }
+html[data-theme] .lv-drawer-body { color: var(--na-ink); }
+html[data-theme] .lv-drawer-hero { background: #294d60; color: #fff3dc; border-bottom: 5px solid var(--na-red); }
+html[data-theme] .lv-drawer-hero h3 { font: 600 28px/1.3 var(--serif); }
+html[data-theme] :is(.lv-rank-chip, .lv-close) { border-radius: 2px; }
+html[data-theme] .lv-drawer-body h4 { color: var(--na-accent); }
+html[data-theme] .lv-drawer-body .lv-kpis { grid-template-columns: repeat(2, 1fr); }
+html[data-theme] .lv-drawer-body :is(.lv-facts, .lv-step) { border-color: var(--na-line); }
+html[data-theme] .lv-facts > div { border-radius: 2px; background: transparent; border-color: var(--na-line); }
+html[data-theme] .lv-step i { background: var(--na-accent); box-shadow: none; }
+html[data-theme] .lv-step.aimag i { background: var(--na-blue); }
+html[data-theme] .lv-path b { color: var(--na-ink); }
+html[data-theme] :is(.wt-champion, .arch-champion) { background: var(--na-surface); color: var(--na-blue); border: 1px solid var(--na-line); border-top: 3px solid var(--na-red); border-radius: 2px; box-shadow: none; }
+html[data-theme] :is(.wt-champion, .arch-champion) > span { color: var(--na-accent); font-size: 34px; }
+html[data-theme] :is(.wt-champion, .arch-champion) small { color: var(--na-muted); }
+html[data-theme] .wt-champion button, html[data-theme] .arch-champion b { color: var(--na-blue); font-family: var(--serif); font-weight: 600; }
+
+/* Shared sources and colophon. The original splash animation lives in extras.css. */
+.na-sources { max-width: 1600px; margin: 0 auto; padding: 18px max(4.8vw, 24px); border-top: 1px solid var(--na-line); color: var(--na-muted); font-size: 9px; }
+.na-sources summary { cursor: pointer; list-style: none; }
+.na-sources summary::after { content: ' ＋'; color: var(--na-accent); }
+.na-sources[open] summary::after { content: ' −'; }
+.na-sources p { line-height: 1.7; }
+html[data-theme] .site-footer { display: flex; align-items: center; justify-content: space-between; gap: 30px; padding: 30px max(4.8vw, 24px); border-top: 1px solid var(--na-line); background: var(--na-panel); color: var(--na-ink); letter-spacing: 0; font-weight: 400; }
+.na-footer-brand { display: grid; gap: 8px; font: 500 20px var(--serif); letter-spacing: .12em; }
+.na-footer-brand span { font: 400 8px var(--sans); letter-spacing: .02em; color: var(--na-muted); }
+.site-footer nav { display: flex; flex-wrap: wrap; gap: 24px; font-size: 11px; }
+.site-footer > p { text-align: right; color: var(--na-muted); font-size: 9px; line-height: 1.9; margin: 0; }
+@media (max-width: 1100px) {
+  html[data-theme] .topbar, html[data-theme] .topbar.scrolled { padding-inline: 25px; }
+  html[data-theme] .nav { gap: 20px; }
+  .na-demo-label { display: none; }
+  .na-home-hero { gap: 35px; padding-block: 44px; }
+  .na-hero-copy h1 { font-size: 57px; }
+  .na-hero-actions { gap: 15px; }
+  .na-sport-card-title h3 { font-size: 19px; }
+  .na-champion-list { column-gap: 20px; }
+}
+@media (max-width: 850px) {
+  html[data-theme] .topbar, html[data-theme] .topbar.scrolled { height: 72px; padding-inline: 24px; }
+  html[data-theme] .topbar .nav { display: none; }
+  html[data-theme] .menu-toggle { display: grid; place-items: center; }
+  html[data-theme] .top-actions { margin-left: auto; }
+  html[data-theme] .mobile-nav { top: 78px; }
+  html[data-theme] .wrestling-tracker { --wt-nav-height: 78px; }
+  .na-home-hero { padding: 36px 25px 40px; gap: 28px; }
+  .na-hero-copy h1 { font-size: 46px; }
+  .na-hero-copy > .na-eyebrow { margin-bottom: 22px; font-size: 8px; }
+  .na-hero-description { font-size: 12px; }
+  .na-home-section { padding-inline: 25px; }
+  .na-sport-grid { gap: 17px; }
+  .na-sport-card-title { gap: 7px; }
+  .na-sport-card-title h3 { font-size: 16px; }
+  .na-sport-card-title .na-sport-icon { width: 24px; height: 24px; }
+  .na-champion-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-theme] .lv-live { grid-template-columns: 1fr; }
+  html[data-theme] .lv-live-side { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+}
+@media (max-width: 590px) {
+  .na-home-hero { grid-template-columns: 1fr; padding: 32px 22px 35px; gap: 35px; }
+  .na-hero-copy { padding: 0; }
+  .na-hero-copy h1 { font-size: clamp(43px, 11vw, 62px); margin-bottom: 18px; }
+  .na-hero-copy > .na-eyebrow { margin-bottom: 22px; font-size: 8px; }
+  .na-hero-description { max-width: 280px; margin-bottom: 23px; font-size: 12px; }
+  .na-hero-actions { gap: 22px; }
+  .na-photo-frame img { aspect-ratio: 1.55; }
+  .na-photo-seal { height: 88px; min-width: 33px; font-size: 18px; padding: 9px 6px; right: 17px; }
+  .na-hero-figure figcaption { font-size: 7px; }
+  .na-home-section { padding: 25px 22px 34px; }
+  .na-section-heading { gap: 15px; align-items: start; margin-bottom: 20px; }
+  .na-section-heading h2 { font-size: 25px; margin-top: 8px; }
+  .na-section-heading > p { display: none; }
+  .na-sport-grid { grid-template-columns: 1fr; gap: 27px; }
+  .na-sport-card-title h3 { font-size: 23px; }
+  .na-sport-photo img { aspect-ratio: 1.85; }
+  .na-champion-list { grid-template-columns: 1fr; }
+  .na-champion { padding-block: 14px; }
+  .na-directory { padding-block: 30px; }
+  .na-discussion > summary { font-size: 18px; gap: 12px; }
+  .na-discussion > summary span { font-size: 8px; }
+  html[data-theme] .site-footer { align-items: start; flex-wrap: wrap; padding-inline: 22px; gap: 25px; }
+  .site-footer nav { gap: 18px; font-size: 10px; }
+  .site-footer > p { flex-basis: 100%; text-align: left; }
+  .na-sources { padding-inline: 22px; }
+}
+@media (max-width: 530px) {
+  html[data-theme] .topbar, html[data-theme] .topbar.scrolled { padding-inline: 16px; }
+  html[data-theme] .brand { gap: 8px; }
+  html[data-theme] .brand-symbol { width: 31px; height: 31px; }
+  html[data-theme] .brand-word { font-size: 20px; }
+  .brand-word small { font-size: 6px; margin-top: 5px; }
+  html[data-theme] .top-actions { gap: 6px; }
+  html[data-theme] .icon-button { width: 31px; height: 31px; }
+  html[data-theme] .ls-button { min-height: 31px; padding-inline: 6px; }
+  html[data-theme] .sport-page { padding-inline: 14px; }
+  html[data-theme] .wrestling-tracker { --wt-gutter: 14px; }
+  html[data-theme] .page-heading h2 { font-size: 34px; }
+  html[data-theme] .page-heading p { font-size: 10px; }
+  html[data-theme] :is(.race-total-badge, .arch-total-badge) { font-size: 24px; }
+  html[data-theme] .lv-live-side { grid-template-columns: 1fr; }
+  html[data-theme] .lv-live-tabs button { padding: 9px 13px; }
+  html[data-theme] .wt-tournament-heading h3 { font-size: 21px; }
+}
+@media (prefers-reduced-motion: reduce) { .na-sport-photo img { transition: none; } }
+@media (max-width: 380px) {
+  html[data-theme] .topbar { gap: 10px; }
+  html[data-theme] .brand-symbol { width: 26px; height: 26px; }
+  html[data-theme] .brand-word { font-size: 18px; }
+  html[data-theme] .icon-button { width: 28px; height: 28px; }
+  html[data-theme] .top-actions { gap: 4px; }
+  html[data-theme] .ls-button { min-height: 28px; padding-inline: 4px; }
+}
+
+/* Three equal field previews; expansion uses the viewport below the site header. */
+.wrestling-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+.wrestling-heading { align-items: center; }
+.wrestling-heading h2 { margin: 8px 0; }
+.arena-viewer { min-width: 0; overflow: hidden; }
+.arena-viewer .viewer-bar { flex-shrink: 0; min-width: 0; height: 64px; padding: 0 20px; gap: 14px; }
+.arena-viewer .viewer-title { flex-direction: column; align-items: start; gap: 8px; }
+.arena-viewer .viewer-title > span:last-child { font-size: 8px; }
+.arena-viewer .viewer-controls { align-items: center; flex-shrink: 0; }
+.arena-viewer .arena-stage { height: clamp(430px, 49vw, 560px); max-height: calc(100svh - 210px); }
+.wrestling-visual .wrestling-tracker { min-height: 0; margin: 0; padding: 3px 0 0; border: 0; }
+.wrestling-visual .wt-rank-legend { padding: 8px 12px; font-size: 9px; gap: 4px 10px; }
+.wrestling-visual .wt-hud-controls { flex-wrap: wrap; }
+html[data-theme] .wrestling-grid .wt-tournament-panel { margin: 0; padding: 22px 18px; border: 1px solid var(--na-line); border-radius: 2px; background: var(--na-surface); }
+.wrestling-grid .wt-tournament-heading { flex-wrap: wrap; align-items: start; }
+html[data-theme] .wrestling-grid .wt-tournament-heading h3 { font-size: 22px; }
+.wrestling-grid .wt-tournament-heading > span, .wrestling-grid #wt-summary { font-size: 10px; line-height: 1.8; }
+.wrestling-grid .wt-rounds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.wrestling-grid .wt-rounds button { padding: 8px 4px; font-size: 10px; }
+.wrestling-grid .wt-results { grid-template-columns: 1fr; max-height: 400px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 4px; }
+html[data-theme] .field-expand { gap: 8px; white-space: nowrap; }
+.field-expand svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+.field-shrink-icon, .field-expand[aria-expanded="true"] .field-expand-icon { display: none; }
+.field-expand[aria-expanded="true"] .field-shrink-icon { display: inline; }
+html.field-expanded, html.field-expanded body { overflow: hidden; }
+html.field-expanded :is(.site-footer, .na-sources) { visibility: hidden; }
+.page:has(.arena-viewer.is-expanded) { animation: none; }
+html[data-theme] .arena-viewer.is-expanded {
+  position: fixed; inset: var(--arena-top, 86px) 0 0; z-index: 40;
+  display: flex; flex-direction: column; width: 100%; height: auto; margin: 0;
+  border: 0; border-radius: 0; background: var(--na-paper);
+}
+html[data-theme] .arena-viewer.is-expanded > :not(.viewer-bar, .arena-stage) { display: none; }
+html[data-theme] .arena-viewer.is-expanded > .arena-stage { flex: 1; height: auto; min-height: 0; max-height: none; width: 100%; }
+.arena-viewer.is-expanded .wt-rank-legend { font-size: 11px; gap: 4px 18px; }
+@media (min-width: 1700px) { .arena-viewer .arena-stage { height: 620px; } }
+@media (max-width: 1100px) {
+  .wrestling-grid { grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
+  .arena-viewer .arena-stage { height: 500px; }
+  .arena-viewer .viewer-bar { padding-inline: 14px; gap: 10px; }
+  .arena-viewer .field-expand > span { display: none; }
+}
+@media (max-width: 850px) { .wrestling-grid { grid-template-columns: 1fr; } }
+@media (max-width: 530px) {
+  html[data-theme] #page-wrestling { padding-top: 24px; }
+  .wrestling-heading { flex-direction: row; align-items: center; gap: 12px; margin-bottom: 20px; }
+  .wrestling-heading > div { min-width: 0; }
+  .wrestling-heading > .race-total-badge { flex-shrink: 0; }
+  .wrestling-heading .micro-label { font-size: 8px; }
+  .wrestling-heading p { max-width: 230px; }
+  .arena-viewer .arena-stage { height: 340px; }
+  .arena-viewer .viewer-bar { height: auto; min-height: 62px; padding: 10px 12px; gap: 8px; flex-wrap: wrap; }
+  .arena-viewer .viewer-title { font-size: 8px; gap: 6px; }
+  .arena-viewer .viewer-title > span:last-child { font-size: 7px; }
+  .arena-viewer .viewer-controls { margin-left: auto; gap: 5px; }
+  .arena-viewer .viewer-control { padding: 8px; }
+  .arena-viewer .field-expand svg { width: 15px; height: 15px; }
+  .arena-viewer .arch-camera button { padding: 8px 6px; font-size: 8px; }
+  .arena-viewer.is-expanded .wt-rank-legend { gap: 3px 10px; font-size: 10px; }
+}

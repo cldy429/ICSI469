@@ -1,11 +1,11 @@
-// NAADAM live — бодит зураг, бөхийн профайл + давах магадлал, ялагчийн баяр,
-// дуу, барианы самбар, наадмын талбай дээрх цэгүүд, Live хуудас, үзэгчдийн сэтгэгдэл, subscription.
+// NAADAM — нүүр хуудас, бөхийн профайл, талбайн дүрслэл, дуу ба үзэгчдийн сэтгэгдэл.
 // app.js-ийн 'naadam:*' үйл явдлуудыг сонсож ажиллана.
-import {PHOTOS, WRESTLING_RANKS, rating, SOURCES} from './data.js';
-import {LEGENDS, NAADAM_2026, getWrestler, cachedWrestler, prefetchWrestlers} from './wrestlers.js';
+import {PHOTOS, WRESTLING_RANKS, SOURCES} from './data.js';
+import {LEGENDS, getWrestler, cachedWrestler, prefetchWrestlers} from './wrestlers.js';
 import {WrestlingTrackingField, RaceField, ArcheryField, setFieldLabels} from './field.js';
 import {WrestlingTracker} from './wrestling.js';
 import {mergeComments, visibleComments} from './comments.js';
+import {sportIcon, knotMark} from './identity.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -19,16 +19,18 @@ const store = {
 };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hasServer = location.protocol.startsWith('http');
-const credit = p => `<span class="lv-credit">📷 <a href="${p.page}" target="_blank" rel="noopener">${esc(p.author)}</a> · ${p.license}</span>`;
 const legendName = l => lang() === 'mn' ? l.name : l.en;
 const initials = l => { const given = l.name.split(' ').pop(), parts = given.split('-'); return parts.length > 1 ? parts.map(p => p[0]).join('') : given.slice(0, 2); };
 const AVATAR_COLORS = [['#e0524a', '#7a1f2b'], ['#3d8bd4', '#173e63'], ['#e8b86a', '#9a5b1e'], ['#5cc98a', '#1f5e44'], ['#b07ad8', '#4a2468'], ['#f08a4b', '#8a3a12'], ['#4fc1c9', '#145a63'], ['#d8697f', '#6b2133']];
 const avatar = (i, cls = '') => {
   const [c1, c2] = AVATAR_COLORS[i % AVATAR_COLORS.length];
   const wrestler = getWrestler(i), photo = wrestler?.photo;
-  return photo ? `<span class="lv-avatar has-photo ${cls}" style="--c1:${c1};--c2:${c2};background-image:url('${photo.src}')" role="img" aria-label="${esc(legendName(wrestler))}"></span>`
+  return photo ? `<span class="lv-avatar has-photo ${cls}" style="--c1:${c1};--c2:${c2}" role="img" aria-label="${esc(legendName(wrestler))}"><span aria-hidden="true">${esc(initials(wrestler))}</span><img src="${esc(photo.src)}" alt="" loading="lazy"/></span>`
     : `<span class="lv-avatar ${cls}" style="--c1:${c1};--c2:${c2}">${wrestler ? esc(initials(wrestler)) : '…'}</span>`;
 };
+document.addEventListener('error', event => {
+  if (event.target.matches?.('.lv-avatar img')) event.target.remove();
+}, true);
 const last = name => window.naadamLast?.[name];
 
 /* ---------------- Sound (WebAudio, no files) ---------------- */
@@ -83,225 +85,42 @@ $('#sound-toggle')?.addEventListener('click', () => {
 document.addEventListener('visibilitychange', updateHooves);
 window.addEventListener('hashchange', () => setTimeout(updateHooves, 50));
 
-/* ---------------- Home: photo hero, stats, legends ---------------- */
-const SLIDES = [
-  {photo: PHOTOS.opening, mn: 'Наадмын нээлтийн ёслол', en: 'Naadam opening ceremony'},
-  {photo: PHOTOS.wrestlers, mn: 'Үндэсний бөх', en: 'Mongolian wrestling'},
-  {photo: PHOTOS.racers, mn: 'Хурдан морины уяачид, хүүхэд унаачид', en: 'Young Naadam horse racers'},
-  {photo: PHOTOS.archery, mn: 'Сур харваа', en: 'Mongolian archery'},
+/* ---------------- Home: three fields, one concise participant directory ---------------- */
+const HOME_SPORTS = [
+  {id: 'wrestling', number: '01', name: ['Бөхийн барилдаан', 'Wrestling'], photo: {...PHOTOS.wrestlers, src: './assets/naadam-wrestlers.jpg'}, detail: ['512 бөх · 9 даваа', '512 wrestlers · 9 rounds']},
+  {id: 'racing', number: '02', name: ['Хурдан морь', 'Horse racing'], photo: {...PHOTOS.race, src: './assets/naadam-race.jpg'}, detail: ['100 морь · Уралдааны зам', '100 horses · Race route']},
+  {id: 'archery', number: '03', name: ['Сур харваа', 'Archery'], photo: {...PHOTOS.archer, src: './assets/naadam-archer.jpg'}, detail: ['50 харваач · Халх сур', '50 archers · Khalkh sur']},
 ];
-const NAADAM = new Date('2027-07-11T10:00:00+08:00');
-let slide = 0, slideTimer = null;
-
 function buildHero() {
-  const home = $('#page-home');
-  if (!home) return;
-  $('.lv-hero', home)?.remove(); $('.lv-stats', home)?.remove();
-  const hero = el(`<div class="lv-hero">
-    <div class="lv-slides">${SLIDES.map((s, i) => `<div class="lv-slide ${i === slide ? 'on' : ''}" style="background-image:url('${s.photo.src}')"></div>`).join('')}</div>
-    <div class="lv-hero-inner">
-      <div>
-        <span class="lv-chip"><i></i>${t('ҮНДЭСНИЙ ИХ БАЯР НААДАМ · 2027', 'NATIONAL NAADAM FESTIVAL · 2027')}</span>
-        <h1>${t('Эрийн гурван<br/><em>наадам.</em>', 'Three manly<br/><em>games.</em>')}</h1>
-        <p>${t('Бөх, хурдан морь, сур харваа — олон зуун жилийн түүхтэй их баярыг бодит зураг, наадмын талбай, шууд дүрслэлээр мэдэр. Аваргуудаа таниад, дэмжиж, сэтгэгдлээ үлдээ.', 'Wrestling, horse racing and archery — experience a festival with centuries of history through real photos, an interactive Naadam field and a live view.')}</p>
-        <div class="lv-cta">
-          <button class="lv-btn red" data-go="wrestling">${t('Бөхийн барилдаан', 'Watch wrestling')} →</button>
-          <button class="lv-btn ghost lv-live-cta" data-go="live"><i></i>${t('Live үзэх', 'Watch live')}</button>
-          <button class="lv-btn ghost" data-go="racing">${t('Морины уралдаан', 'Horse race')}</button>
-          <button class="lv-btn ghost" data-scroll="lv-subscribe">${t('Subscribe хийх', 'Subscribe')} ★</button>
-        </div>
-      </div>
-      <div class="lv-glass">
-        <span class="lv-count-label">${t('НААДАМ ЭХЛЭХЭД', 'NAADAM STARTS IN')}</span>
-        <div class="lv-count" id="lv-count"></div>
-        <div class="lv-dots">${SLIDES.map((s, i) => `<button type="button" aria-label="${esc(t(s.mn, s.en))}" data-slide="${i}" class="${i === slide ? 'on' : ''}"></button>`).join('')}</div>
-        <div class="lv-slide-label"><b id="lv-slide-name">${esc(t(SLIDES[slide].mn, SLIDES[slide].en))}</b><span id="lv-slide-credit">${credit(SLIDES[slide].photo)}</span></div>
-      </div>
+  const host = $('#home-hero'); if (!host) return;
+  const photo = HOME_SPORTS[0].photo;
+  host.innerHTML = `<div class="na-home-hero">
+    <div class="na-hero-copy">
+      <p class="na-eyebrow">${knotMark()} ${t('МОНГОЛ ТҮМНИЙ ИХ БАЯР', 'THE FESTIVAL OF MONGOLIA')}</p>
+      <h1 id="home-title">${t('Эрийн гурван<br/><em>наадам.</em>', 'The three<br/><em>Naadam games.</em>')}</h1>
+      <p class="na-hero-description">${t('Бөх, хурдан морь, сур харваагаа нэг талбайгаас дагаарай.', 'Follow wrestling, horse racing and archery in one place.')}</p>
+      <div class="na-hero-actions"><a class="na-button na-button-primary" href="#live">${t('Наадмын талбай', 'Enter the arena')} <span aria-hidden="true">↗</span></a><button class="na-text-link" type="button" data-home-scroll>${t('Төрлөө сонгох', 'Choose a sport')} <span aria-hidden="true">↓</span></button></div>
     </div>
-  </div>`);
-  const stats = el(`<div class="lv-stats">
-    <div><b>2010</b><span>${t('ЮНЕСКО-гийн соёлын биет бус өвд бүртгэгдсэн', 'Inscribed by UNESCO as intangible heritage')}</span></div>
-    <div><b>512–1024</b><span>${t('Улсын наадамд барилддаг бөхчүүд', 'Wrestlers at the national Naadam')}</span></div>
-    <div><b>6</b><span>${t('Хурдан морины насны ангилал', 'Horse racing age classes')}</span></div>
-    <div><b>11×</b><span>${t('Б. Бат-Эрдэнэ — хамгийн олон түрүү', 'B. Bat-Erdene — most titles')}</span></div>
-  </div>`);
-  home.prepend(stats); home.prepend(hero);
-  $$('[data-go]', hero).forEach(b => b.addEventListener('click', () => { location.hash = b.dataset.go; }));
-  $$('[data-scroll]', hero).forEach(b => b.addEventListener('click', () => document.getElementById(b.dataset.scroll)?.scrollIntoView({behavior: reduced ? 'auto' : 'smooth'})));
-  $$('[data-slide]', hero).forEach(b => b.addEventListener('click', () => showSlide(+b.dataset.slide)));
-  tickCountdown();
-  clearInterval(slideTimer);
-  if (!reduced) slideTimer = setInterval(() => showSlide((slide + 1) % SLIDES.length), 6000);
+    <figure class="na-hero-figure"><div class="na-photo-frame"><img src="${photo.src}" width="1280" height="850" alt="${t('Наадмын талбайд барилдаж буй хоёр бөх', 'Two wrestlers competing at Naadam')}" fetchpriority="high"/><span class="na-photo-seal" lang="mn-Mong" aria-hidden="true">ᠮᠣᠩᠭᠣᠯ</span></div><figcaption><span>${t('Наадмын талбайд', 'On the Naadam field')}</span><a href="${photo.page}" target="_blank" rel="noopener">${photo.author} · ${photo.license} ↗</a></figcaption></figure>
+  </div>`;
+  $('[data-home-scroll]', host).onclick = () => $('#home-sports').scrollIntoView({behavior: reduced ? 'auto' : 'smooth', block: 'start'});
 }
-function showSlide(i) {
-  slide = i;
-  $$('.lv-slide').forEach((s, k) => s.classList.toggle('on', k === i));
-  $$('.lv-dots button').forEach((b, k) => { b.classList.remove('on'); if (k === i) { void b.offsetWidth; b.classList.add('on'); } });
-  const name = $('#lv-slide-name'), cr = $('#lv-slide-credit');
-  if (name) name.textContent = t(SLIDES[i].mn, SLIDES[i].en);
-  if (cr) cr.innerHTML = credit(SLIDES[i].photo);
-}
-function tickCountdown() {
-  const box = $('#lv-count'); if (!box) return;
-  let ms = Math.max(0, NAADAM - Date.now());
-  const parts = [[86400000, t('өдөр', 'days')], [3600000, t('цаг', 'hrs')], [60000, t('мин', 'min')], [1000, t('сек', 'sec')]].map(([unit, label]) => {
-    const v = Math.floor(ms / unit); ms -= v * unit; return `<div><b>${String(v).padStart(2, '0')}</b><small>${label}</small></div>`;
-  });
-  box.innerHTML = parts.join('');
-}
-setInterval(tickCountdown, 1000);
-
-function decorateSportCards() {
-  const map = {'card-wrestling': PHOTOS.wrestling, 'card-racing': PHOTOS.race, 'card-archery': PHOTOS.archer};
-  for (const [cls, p] of Object.entries(map)) {
-    const card = $('.' + cls); if (!card) continue;
-    card.classList.add('lv-photo');
-    card.style.backgroundImage = `url('${p.src}')`;
-  }
-}
-
 function buildHomeSections() {
-  const lower = $('#page-home .home-lower'); if (!lower) return;
-  $$('.lv-home-extra').forEach(n => n.remove());
-  const legends = el(`<section class="lv-section lv-home-extra" id="lv-legends">
-    <div class="lv-head"><div><span class="lv-kicker">${t('МОНГОЛЫН ДОМОГТ АВАРГУУД', 'MONGOLIAN LEGENDS')}</span><h2>${t('Түүх бүтээсэн бөхчүүд', 'Wrestlers who made history')}</h2></div>
-      <p>${t('Улсын баяр наадамд хамгийн олон түрүүлсэн бөхчүүд. Карт дээр дарж дэлгэрэнгүйг үзээрэй.', 'The most decorated champions of the national Naadam. Tap a card for details.')} <a href="${SOURCES.wrestling}" target="_blank" rel="noopener">${t('Эх сурвалж: Wikipedia', 'Source: Wikipedia')}</a></p></div>
-    <div class="lv-legends">${LEGENDS.map((l, i) => `<button type="button" class="lv-legend" data-legend="${i}">
-      ${avatar(i)}<span><b>${esc(legendName(l))}</b><br/><small>${l.wins} ${t('түрүү', 'titles')} · ${l.runnerUp} ${t('үзүүр', 'runner-up')}<br/>${esc(l.years)}</small></span>
-      <span class="lv-medals">${'<i></i>'.repeat(l.wins)}${'<i class="silver"></i>'.repeat(l.runnerUp)}</span>
-    </button>`).join('')}</div>
-  </section>`);
-  const talk = el(`<section class="lv-section alt lv-home-extra" id="lv-talk">
-    <div class="lv-head"><div><span class="lv-kicker">${t('ҮЗЭГЧДИЙН ТАЛБАР', 'FAN ZONE')}</span><h2>${t('Сэтгэгдлээ үлдээ', 'Join the conversation')}</h2></div>
-      <p>${t('Дуртай бөх, морь, харваачаа дэмжээрэй. Сэтгэгдэл бүх үзэгчдэд шууд харагдана.', 'Cheer for your favourites. Comments appear live for every viewer.')}</p></div>
-    <div data-comments="home"></div>
-  </section>`);
-  const sub = el(`<section class="lv-section lv-home-extra" id="lv-subscribe"></section>`);
-  const n26 = naadam2026(); n26.classList.add('lv-home-extra');
-  lower.after(legends, n26, talk, sub);
-  $$('[data-legend]', legends).forEach(b => {
-    b.addEventListener('click', () => openProfile(+b.dataset.legend));
-    const prepare = () => prefetchWrestlers([+b.dataset.legend]).catch(() => {});
-    b.addEventListener('pointerenter', prepare);
-    b.addEventListener('focus', prepare);
+  const sports = $('#home-sports'), directory = $('#home-directory'), talk = $('#home-discussion');
+  sports.innerHTML = `<div class="na-section-heading"><div><span class="na-eyebrow">${t('ГУРВАН ТӨРӨЛ', 'THREE DISCIPLINES')}</span><h2>${t('Талбайгаа сонгоорой.', 'Choose your field.')}</h2></div><p>${t('Явц, оролцогчид, үр дүн.', 'Progress, participants, results.')}</p></div><div class="na-sport-grid">${HOME_SPORTS.map(sport => `<a class="na-sport-card" href="#${sport.id}"><div class="na-sport-photo"><img src="${sport.photo.src}" width="1280" height="850" loading="lazy" alt="${t(...sport.name)}"/><span class="na-sport-number">${sport.number}</span></div><div class="na-sport-card-title">${sportIcon(sport.id)}<h3>${t(...sport.name)}</h3><span class="na-entry-arrow" aria-hidden="true">↗</span></div><p>${t(...sport.detail)}</p></a>`).join('')}</div>`;
+  directory.innerHTML = `<div class="na-section-heading"><div><span class="na-eyebrow">${t('БӨХЧҮҮДИЙН ЛАВЛАХ', 'WRESTLER DIRECTORY')}</span><h2>${t('Аваргуудтай танилцах', 'Meet the champions')}</h2></div><p>${t('Нэр дээр дарж мэдээллийг үзнэ.', 'Select a name to see a profile.')}</p></div><div class="na-champion-list">${LEGENDS.map((person, i) => `<button type="button" class="na-champion" data-legend="${person.id ?? i}"><span class="na-directory-number">${String(i + 1).padStart(2, '0')}</span><span><b>${esc(legendName(person))}</b><small>${esc(t(person.title.mn, person.title.en))}</small></span><span class="na-entry-arrow" aria-hidden="true">↗</span></button>`).join('')}</div>`;
+  $$('[data-legend]', directory).forEach(button => {
+    const id = Number(button.dataset.legend); button.onclick = () => openProfile(id);
+    const prepare = () => prefetchWrestlers([id]).catch(() => {}); button.onpointerenter = prepare; button.onfocus = prepare;
   });
-  buildSubscription(sub);
-  mountComments($('[data-comments="home"]', talk), 'home');
+  talk.innerHTML = `<details class="na-discussion"><summary>${t('Үзэгчдийн сэтгэгдэл', 'From the spectators')} <span>${t('Унших, бичих', 'Read & write')}</span></summary><div class="na-discussion-body" data-comments="home"></div></details>`;
+  mountComments($('[data-comments]', talk), 'home');
   buildCredits();
 }
-
-/* ---------------- Naadam 2026 results (real, from mn.wikipedia) ---------------- */
-/* ---------------- Archery guide: styles and titles (facts from mn.wikipedia "Сур харваа" and enaadam.mn) ---------------- */
-const ARCH_STYLES = [
-  {mn: 'Халх сур', en: 'Khalkh', dist: ['Эрэгтэй 75 м · эмэгтэй 65 м', 'Men 75 m · women 65 m'], arrows: ['40 сум: 16 + 12 + 12', '40 arrows: 16 + 12 + 12'], target: ['8×8 см хэмжээтэй 30 сурын хана, голын 2 нь улаан', 'A wall of 30 sur, 8×8 cm each; the middle 2 are red'], on: true},
-  {mn: 'Урианхай сур', en: 'Uriankhai', dist: ['40–50 м', '40–50 m'], arrows: ['Нэг ээлжинд 3–4 сум', '3–4 arrows per turn'], target: ['Газарт зэрэгцүүлсэн сурын эгнээ', 'A row of sur on the ground']},
-  {mn: 'Буриад сур', en: 'Buryat', dist: ['30 м ба 45 м', '30 m and 45 m'], arrows: ['64 сум', '64 arrows'], target: ['4 м талтай дөрвөлжин зурхай', 'A 4 m square zurkhai']},
-];
-const ARCH_TITLES = [
-  ['Улсын мэргэн', 'State Marksman', 'Улсын наадамд 1 удаа түрүүлбэл', '1 win at the State Naadam'],
-  ['Даян мэргэн', 'Dayan Marksman', '2 удаа түрүүлбэл', '2 wins'],
-  ['Даяар дуурсах мэргэн', 'Famed Marksman', '3 удаа түрүүлбэл', '3 wins'],
-  ['Дархан мэргэн', 'Darkhan Marksman', '4 удаа түрүүлбэл', '4 wins'],
-  ['Гарамгай харваач', 'Garamgai archer', '2-р байр', '2nd place'],
-  ['Гоц харваач', 'Gots archer', '3-р байр', '3rd place'],
-];
-function archeryGuide() {
-  return el(`<div class="lv-arch-info lv-panel">
-    <div class="lv-head"><div><span class="lv-kicker">${t('СУР ХАРВААНЫ ТӨРЛҮҮД', 'STYLES OF MONGOLIAN ARCHERY')}</span><h3>${t('Гурван төрөл, нэг', 'Three styles, one')} <em>${t('уухай', 'uukhai')}</em></h3></div></div>
-    <div class="lv-arch-styles">${ARCH_STYLES.map(x => `<article class="${x.on ? 'on' : ''}"><h4>${t(x.mn, x.en)}${x.on ? ` <small>${t('дээрх тоглоом', 'used above')}</small>` : ''}</h4>
-      <dl><dt>${t('Зай', 'Distance')}</dt><dd>${t(...x.dist)}</dd><dt>${t('Сум', 'Arrows')}</dt><dd>${t(...x.arrows)}</dd><dt>${t('Бай', 'Target')}</dt><dd>${t(...x.target)}</dd></dl></article>`).join('')}</div>
-    <div class="lv-arch-cols">
-      <div><span class="lv-kicker">${t('ЦОЛ', 'TITLES')}</span><ol class="lv-arch-titles">${ARCH_TITLES.map(([a, b, c, d]) => `<li><b>${t(a, b)}</b><span>${t(c, d)}</span></li>`).join('')}</ol></div>
-      <div><span class="lv-kicker">${t('УУХАЙ БА НУМ', 'UUKHAI AND THE BOW')}</span>
-        <p>${t('Сум сурыг онох үед байны хоёр талд зогсох засуулууд гараа өргөж, "уухай" хэмээн уртаар дуудна. Уухай гурван аялгуутай бөгөөд тус бүрийг гурав давтдаг.', 'When an arrow hits, the judges standing on both sides of the target raise their arms and sing a long "uukhai". There are three uukhai melodies, each repeated three times.')}</p>
-        <p>${t('Монгол нум нь эвэр, шөрмөс, модоор хийсэн нийлмэл нум юм.', 'The Mongolian bow is a composite bow of horn, sinew and wood.')}</p>
-        <p class="lv-src">${t('Эх сурвалж', 'Sources')}: <a href="https://mn.wikipedia.org/wiki/%D0%A1%D1%83%D1%80_%D1%85%D0%B0%D1%80%D0%B2%D0%B0%D0%B0" target="_blank" rel="noopener">mn.wikipedia · Сур харваа</a> · <a href="https://enaadam.mn/about/national-sport/archery" target="_blank" rel="noopener">enaadam.mn</a></p>
-      </div>
-    </div>
-  </div>`);
-}
-function naadam2026() {
-  const N = NAADAM_2026, nm = p => esc(t(p.name, p.en)), rk = p => esc(t(p.rank, p.rankEn));
-  const person = (p, place, cls = '') => {
-    const tag = p.legend != null ? 'button' : 'div';
-    return `<${tag} ${tag === 'button' ? `type="button" data-legend="${p.legend}"` : ''} class="lv-n26-person ${cls}">
-      ${p.legend != null ? avatar(p.legend) : `<span class="lv-avatar" style="--c1:#5b6b73;--c2:#26384a">${esc(p.name.split(' ').pop().slice(0, 2))}</span>`}
-      <span><small>${place}</small><b>${nm(p)}</b><em>${rk(p)}</em></span></${tag}>`;
-  };
-  const box = el(`<section class="lv-section lv-n26">
-    <div class="lv-head"><div><span class="lv-kicker">${t('ЭНЭ ЗУНЫ НААДАМ · 2026', 'THIS SUMMER · NAADAM 2026')}</span><h2>${t('1024 бөхийн их барилдаан', 'The great 1,024-wrestler tournament')}</h2></div>
-      <p>${esc(t(N.dates.mn, N.dates.en))}. ${t('Ардын хувьсгалын 105 жилийн ойн наадамд 1024 бөх 10 даваа барилдсан. Бодит үр дүн.', 'For the 105th anniversary of the People\'s Revolution, 1,024 wrestlers competed over 10 rounds. Real results.')}
-        <a href="${N.source}" target="_blank" rel="noopener">${t('Эх сурвалж: Википедиа', 'Source: Wikipedia (mn)')}</a></p></div>
-    <div class="lv-n26-grid">
-      <div class="lv-n26-stats">
-        <div><b>${N.wrestlers}</b><span>${t('бөх барилдсан', 'wrestlers')}</span></div>
-        <div><b>${N.rounds}</b><span>${t('даваа', 'rounds')}</span></div>
-        ${N.titles.map(([mn, en, n]) => `<div><b>${n}</b><span>${esc(t(mn, en))} ${t('цол', 'title')}</span></div>`).join('')}
-      </div>
-      <div class="lv-n26-podium">
-        ${person(N.champion, '🏆 ' + t('Түрүү', 'Champion'), 'gold')}
-        ${person(N.runnerUp, '🥈 ' + t('Үзүүр', 'Runner-up'))}
-        ${N.semis.map(p => person(p, t('Шөвгийн дөрөв', 'Final four'))).join('')}
-        <p class="lv-n26-note">${t('Б.Орхонбаяр шөвгийн дөрөвт улсын заан М.Лхагвагэрэлийг, шигшээд улсын заан Б.Бат-Өлзийг даваад даян аварга цол хүртсэн.', 'B. Orkhonbayar beat State Elephant M. Lkhagvagerel in the semi-final and State Elephant B. Bat-Ölzii in the final to become Wide Champion.')}</p>
-      </div>
-    </div>
-  </section>`);
-  $$('[data-legend]', box).forEach(b => b.addEventListener('click', () => openProfile(+b.dataset.legend)));
-  return box;
-}
-
 function buildCredits() {
-  $('.lv-credits')?.remove();
-  const box = el(`<div class="lv-credits"><b>${t('Зургийн эх сурвалж', 'Photo credits')}:</b> ${Object.values(PHOTOS).map(p =>
-    `<a href="${p.page}" target="_blank" rel="noopener">${esc(p.author)}</a> (${p.license})`).join(' · ')} — Wikimedia Commons.
-    ${t('Аваргуудын мэдээлэл', 'Champion facts')}: <a href="${SOURCES.wrestling}" target="_blank" rel="noopener">Wikipedia</a>.
-    ${t('Барилдааны үр дүн, давах магадлал, уралдааны өгөгдөл нь сургалтын симуляц бөгөөд албан ёсны үр дүн биш.', 'Bout results, win chances and race data are a learning simulation, not official results.')}</div>`);
-  $('.site-footer')?.before(box);
-}
-
-/* ---------------- Subscription ---------------- */
-const PLANS = [
-  {id: 'free', mn: 'Үнэгүй', en: 'Free', price: '0₮', per: '', features: [['Шууд үр дүн, онооны самбар', 'Live results & scoreboard'], ['Сэтгэгдэл бичих', 'Post comments'], ['Аваргуудын мэдээлэл', 'Champion profiles']]},
-  {id: 'premium', mn: 'Наадамч Premium', en: 'Naadam Premium', price: '9,900₮', per: ['/сар', '/mo'], hot: true, features: [['HD шууд дамжуулалт', 'HD live stream'], ['Барилдаан бүрийн давталт', 'Replay of every bout'], ['Дуртай бөхийн мэдэгдэл', 'Alerts for your wrestler'], ['Сурталчилгаагүй', 'No ads']]},
-  {id: 'family', mn: 'Гэр бүл', en: 'Family', price: '19,900₮', per: ['/сар', '/mo'], features: [['Premium-ийн бүх эрх', 'Everything in Premium'], ['5 хүртэл профайл', 'Up to 5 profiles'], ['Хүүхдэд зориулсан тайлбар', 'Kid-friendly commentary']]},
-];
-function buildSubscription(box) {
-  box.innerHTML = `<div class="lv-head"><div><span class="lv-kicker">SUBSCRIPTION</span><h2>${t('Наадмаа нэг ч мөч алдалгүй үз', 'Never miss a Naadam moment')}</h2></div>
-    <p>${t('Багцаа сонгоод и-мэйлээ үлдээгээрэй.', 'Pick a plan and leave your email.')}</p></div>
-    <div class="lv-plans">${PLANS.map(p => `<div class="lv-plan ${p.hot ? 'hot' : ''}">
-      ${p.hot ? `<span class="lv-badge">${t('ХАМГИЙН ИХ СОНГОГДДОГ', 'MOST POPULAR')}</span>` : ''}
-      <h3>${t(p.mn, p.en)}</h3>
-      <div class="lv-plan-price"><b>${p.price}</b><small>${p.per ? t(...p.per) : ''}</small></div>
-      <ul>${p.features.map(f => `<li>${t(...f)}</li>`).join('')}</ul>
-      <button type="button" class="lv-btn ${p.hot ? 'red' : 'ghost'}" data-plan="${p.id}">${t('Сонгох', 'Choose')}</button>
-    </div>`).join('')}</div>
-    <form class="lv-sub-form lv-panel lv-form" novalidate>
-      <b class="lv-sub-title"></b>
-      <div class="lv-sub-row"><input type="email" name="email" required placeholder="${t('и-мэйл хаяг', 'email address')}" autocomplete="email" /><button class="lv-btn" type="submit">${t('Бүртгүүлэх', 'Sign up')}</button></div>
-      <div class="lv-sub-msg" aria-live="polite"></div>
-    </form>
-    <p class="lv-demo-note">※ ${t('Сургалтын demo: бодит төлбөр авахгүй, и-мэйл зөвхөн энэ серверт хадгалагдана.', 'Learning demo: no real payment is taken; emails are stored only on this server.')}</p>`;
-  const form = $('form', box); let plan = 'premium';
-  $$('[data-plan]', box).forEach(b => b.addEventListener('click', () => {
-    plan = b.dataset.plan;
-    $('.lv-sub-title', form).textContent = t('Сонгосон багц: ', 'Selected plan: ') + t(...[PLANS.find(p => p.id === plan)].map(p => [p.mn, p.en])[0]);
-    form.classList.add('on'); $('input', form).focus();
-  }));
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    const email = form.email.value.trim(), msg = $('.lv-sub-msg', form);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { msg.textContent = t('И-мэйл хаягаа зөв оруулна уу.', 'Please enter a valid email.'); return; }
-    let ok = false;
-    if (hasServer) { try { ok = (await fetch('/api/subscribe', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({email, plan})})).ok; } catch {} }
-    if (!ok && hasServer) {
-      msg.textContent = t('Бүртгэл хадгалагдсангүй. Дахин оролдоно уу.', 'Subscription could not be saved. Please try again.');
-      return;
-    }
-    if (!ok) store.set('naadam-sub', JSON.stringify({email, plan}));
-    msg.innerHTML = `<span class="lv-success">✓ ${t('Баярлалаа! Та бүртгэгдлээ (demo).', 'Thank you! You are subscribed (demo).')}</span>`;
-    sound.tone(660, .15); sound.tone(880, .2, {when: .12});
-    form.reset();
-  });
+  $('.na-sources')?.remove();
+  const box = el(`<details class="na-sources"><summary>${t('Зураг, мэдээллийн эх сурвалж', 'Photos & sources')}</summary><div>${HOME_SPORTS.map(sport => `<p><a href="${sport.photo.page}" target="_blank" rel="noopener">${t(...sport.name)} — ${sport.photo.author}</a> · ${sport.photo.license}</p>`).join('')}<p><a href="${SOURCES.wrestling}" target="_blank" rel="noopener">${t('Бөхчүүдийн мэдээлэл · Wikipedia', 'Wrestler information · Wikipedia')}</a></p></div></details>`);
+  $('.site-footer').before(box);
 }
 
 /* ---------------- Comments ---------------- */
@@ -331,7 +150,7 @@ function renderCommentBox(box) {
   const list = visibleComments(commentCache, filter);
   const ul = $('.lv-list', box); if (!ul) return;
   ul.innerHTML = list.length ? list.map(commentHtml).join('') : `<div class="lv-empty">${filter === 'all'
-    ? t('Анхны сэтгэгдлийг та бичээрэй 👋', 'Be the first to comment 👋')
+    ? t('Анхны сэтгэгдлээ үлдээгээрэй.', 'Leave the first comment.')
     : t('Энэ хэсэгт сэтгэгдэл алга. Бүх сэтгэгдлийг «Бүгд» дээрээс хараарай.', 'No comments in this section. Select All to see every comment.')}</div>`;
   $$('[data-comment-filter]', box).forEach(button => button.setAttribute('aria-pressed', String(button.dataset.commentFilter === filter)));
   $$('[data-like]', ul).forEach(b => b.addEventListener('click', () => likeComment(b.dataset.like)));
@@ -342,9 +161,8 @@ function mountComments(box, topic) {
   box.dataset.commentFilter = 'all';
   box.innerHTML = `<div class="lv-comments">
     <form class="lv-panel lv-form">
-      <input name="name" maxlength="32" placeholder="${t('Таны нэр', 'Your name')}" value="${esc(store.get('naadam-name') || '')}" />
-      <textarea name="text" minlength="2" maxlength="280" required placeholder="${t('Юу бодож байна? Жишээ нь: Бат-Эрдэнэ аварга ялна! 💪', 'What do you think? e.g. Go Bat-Erdene! 💪')}"></textarea>
-      <div class="lv-emojis">${['🔥', '👏', '💪', '🐎', '🏹', '🇲🇳'].map(e => `<button type="button" data-emoji="${e}">${e}</button>`).join('')}</div>
+      <input name="name" aria-label="${t('Таны нэр', 'Your name')}" maxlength="32" placeholder="${t('Таны нэр', 'Your name')}" value="${esc(store.get('naadam-name') || '')}" />
+      <textarea name="text" aria-label="${t('Сэтгэгдэл', 'Comment')}" minlength="2" maxlength="280" required placeholder="${t('Сэтгэгдлээ бичээрэй…', 'Leave a comment…')}"></textarea>
       <div class="lv-form-foot"><span class="lv-status" role="status">${hasServer ? t('Сэтгэгдлээ бичээрэй', 'Leave a comment') : t('Офлайн горим', 'Offline mode')}</span><button class="lv-btn red" type="submit">${t('Илгээх', 'Post')} ↗</button></div>
     </form>
     <div class="lv-panel">
@@ -358,7 +176,6 @@ function mountComments(box, topic) {
   const form = $('form', box);
   const nameInput = form.elements.namedItem('name'), textInput = form.elements.namedItem('text');
   const status = $('.lv-status', form);
-  $$('[data-emoji]', form).forEach(b => b.addEventListener('click', () => { textInput.value += b.dataset.emoji; textInput.focus(); }));
   $$('[data-comment-filter]', box).forEach(button => button.addEventListener('click', () => {
     box.dataset.commentFilter = button.dataset.commentFilter;
     renderCommentBox(box);
@@ -441,28 +258,10 @@ async function loadComments() {
   commentBoxes.forEach(renderCommentBox);
 }
 
-/* ---------------- Sport pages: photo banners + field views ---------------- */
-const PAGES = {
-  wrestling: {},
-  racing: {},
-  archery: {},
-};
+/* ---------------- Sport fields ---------------- */
 const fields = {};
 const pickRacer = i => window.naadamApp?.selectRacer(i);
 function buildSportPages() {
-  for (const [page, cfg] of Object.entries(PAGES)) {
-    const section = $('#page-' + page); if (!section) continue;
-    $$('.lv-banner, .lv-page-comments, .lv-n26, .lv-arch-info', section).forEach(n => n.remove());
-    if (cfg.banner) {
-      const banner = el(`<div class="lv-banner" style="background-image:url('${cfg.banner.src}')"><strong>${t(cfg.mn, cfg.en)}</strong>${credit(cfg.banner)}</div>`);
-      $('.page-heading', section)?.after(banner);
-    }
-    const comments = el(`<div class="lv-page-comments lv-panel"><div class="lv-head" style="margin-bottom:16px"><div><span class="lv-kicker">${t('ҮЗЭГЧДИЙН СЭТГЭГДЭЛ', 'FAN COMMENTS')}</span></div></div><div data-comments="${page}"></div></div>`);
-    if (page === 'wrestling') section.append(naadam2026());
-    if (page === 'archery') section.append(archeryGuide());
-    section.append(comments);
-    mountComments($('[data-comments]', comments), page);
-  }
   const rf = $('#race-field');
   if (rf) { fields.race = new RaceField(rf, {onPick: pickRacer}); if (last('race')) fields.race.update(last('race')); }
   const af = $('#archery-field');
@@ -470,12 +269,6 @@ function buildSportPages() {
 }
 
 /* ---------------- Wrestling profiles ---------------- */
-function countUp(node, to, suffix = '') {
-  const from = parseInt(node.textContent) || 0, start = performance.now(), dur = reduced ? 1 : 900;
-  const step = now => { const k = Math.min(1, (now - start) / dur), e = 1 - Math.pow(1 - k, 3); node.textContent = Math.round(from + (to - from) * e) + suffix; if (k < 1) requestAnimationFrame(step); };
-  requestAnimationFrame(step);
-}
-
 let drawer = null, drawerCleanup = null, profileRequest = 0;
 function mountProfile(node) {
   const returnFocus = drawer?.returnFocus ?? document.activeElement;
@@ -545,7 +338,7 @@ async function openProfile(i) {
 function renderProfile(i) {
   const l = cachedWrestler(i); if (!l) return;
   const activeBout = wrestlingTracker.packet?.bouts.find(bout => bout.phase !== 'finished' && bout.wrestlers.some(w => w.id === i));
-  const opp = activeBout?.wrestlers.find(w => w.id !== i)?.id, inNext = Boolean(activeBout), chance = inNext ? .5 : null;
+  const opp = activeBout?.wrestlers.find(w => w.id !== i)?.id, inNext = Boolean(activeBout);
   const pathHtml = (l.path || []).map(([level, year, mn, en]) => `<li class="lv-step ${level}"><i></i><span><b>${esc(t(mn, en))}</b><small>${year ?? '—'} · ${t({sum: 'Сумын', aimag: 'Аймгийн', state: 'Улсын'}[level], {sum: 'Sum', aimag: 'Aimag', state: 'State'}[level])} ${t('наадам', 'Naadam')}</small></span></li>`).join('');
   const node = el(`<div class="lv-drawer-wrap" role="dialog" aria-modal="true" aria-label="${esc(legendName(l))}" data-wrestler-id="${i}" data-profile-state="ready">
     <div class="lv-backdrop"></div>
@@ -561,9 +354,8 @@ function renderProfile(i) {
       </div>
       <div class="lv-drawer-body lv-reveal">
         <div class="lv-kpis">
-          <div><b data-count="${l.wins}">0</b><small>${t('Улсын түрүү', 'State titles')}</small></div>
-          <div><b data-count="${l.runnerUp}">0</b><small>${t('Үзүүр', 'Runner-up')}</small></div>
-          <div><b data-count="${rating(l)}">0</b><small>${t('Хүч (симуляц)', 'Rating (sim)')}</small></div>
+          <div><b>${l.wins}</b><small>${t('Улсын түрүү', 'State titles')}</small></div>
+          <div><b>${l.runnerUp}</b><small>${t('Үзүүр', 'Runner-up')}</small></div>
         </div>
         <div class="lv-facts">
           <div><small>${t('ТӨРСӨН', 'BORN')}</small><b>${l.born ?? '—'}</b></div>
@@ -575,8 +367,7 @@ function renderProfile(i) {
         <div><h4>${t('ОНЦЛОХ', 'HIGHLIGHT')}</h4><p>${esc(l.note[lang()])}</p></div>
         <div><h4>${t('ШАГНАЛ, БУСАД АМЖИЛТ', 'AWARDS & MORE')}</h4><p>${esc(t(l.awards.mn, l.awards.en))}</p></div>
         ${inNext ? `<div><h4>${t('ОДООГИЙН БАРИЛДААН', 'CURRENT BOUT')}</h4><p>${t('Өрсөлдөгч', 'Opponent')}: <b>${esc(legendName(getWrestler(opp)))}</b></p>
-          <div class="lv-prob"><div class="lv-prob-bar"><i style="width:0"></i><i style="width:100%"></i></div><div class="lv-prob-nums"><span>${t('Давах', 'Win')} <b data-count="${Math.round(chance * 100)}">0</b>%</span><span></span></div></div>
-          <p class="lv-prob-note">※ ${t('Магадлал нь симуляц', 'Win chance is a simulation')}</p></div>` : ''}
+</div>` : ''}
         <button type="button" class="lv-btn red lv-watch" data-live="${i}"><i></i>${t('Live үзэх', 'Watch live')} →</button>
         ${l.wiki ? `<p class="lv-src">${t('Эх сурвалж', 'Source')}: <a href="${l.wiki}" target="_blank" rel="noopener">${t('Википедиа', 'Wikipedia (mn)')} — ${esc(l.full)}</a> · <a href="${SOURCES.wrestling}" target="_blank" rel="noopener">Wikipedia — Mongolian wrestling</a></p>` : ''}
       </div>
@@ -584,11 +375,6 @@ function renderProfile(i) {
   </div>`);
   const close = mountProfile(node);
   $('[data-live]', node)?.addEventListener('click', () => { close(); watchLive(i); });
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (drawer !== node) return;
-    $$('[data-count]', node).forEach(n => setTimeout(() => countUp(n, +n.dataset.count), 250));
-    if (chance != null) { const bars = $$('.lv-prob-bar i', node); setTimeout(() => { bars[0].style.width = chance * 100 + '%'; bars[1].style.width = (1 - chance) * 100 + '%'; }, 300); }
-  }));
   sound.tone(520, .08);
 }
 
@@ -616,32 +402,26 @@ window.addEventListener('naadam:race-finish', e => {
 });
 
 /* ---------------- Archery: whoosh, thud, "Уухай!" ---------------- */
-let toastTimer = null;
-function toast(text) {
-  let n = $('.lv-toast'); if (!n) { n = el('<div class="lv-toast" role="status"></div>'); document.body.append(n); }
-  n.textContent = text; n.classList.add('on');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => n.classList.remove('on'), 1800);
-}
 window.addEventListener('naadam:archery', e => fields.archery?.update(e.detail));
+const archeryVisible = () => window.naadamApp?.page === 'archery' || window.naadamApp?.page === 'live' && liveTab === 'archery';
 window.addEventListener('naadam:shot', e => {
+  if (!archeryVisible()) return;
   sound.whoosh();
-  setTimeout(() => sound.thud(), 700);
-  const {hit, name, en} = e.detail;
   setTimeout(() => {
-    toast(hit ? t(`УУХАЙ! ${name} онолоо 🎯`, `UUKHAI! ${en} hit 🎯`) : t(`${name} алдлаа`, `${en} missed`));
-    if (hit) sound.cheer(false);
+    if (!archeryVisible()) return;
+    sound.thud();
+    if (e.detail.hit) sound.cheer(false);
   }, 780);
 });
-window.addEventListener('naadam:archery-finish', e => {
-  const w = e.detail.winner;
-  setTimeout(() => { toast(t(`🏆 ${w.name} түрүүллээ — ${w.hits} онолт`, `🏆 ${w.en} wins — ${w.hits} hits`)); sound.cheer(true); }, 1000);
+window.addEventListener('naadam:archery-finish', () => {
+  if (archeryVisible()) sound.cheer(true);
 });
 
 /* ---------------- Live page: simulated broadcast of the field ---------------- */
 // Everything here is driven by the same simulated data as the sport pages — not a real broadcast.
-const LIVE_TABS = [['wrestling', '🤼', 'Бөх', 'Wrestling'], ['racing', '🐎', 'Морь', 'Racing'], ['archery', '🏹', 'Сур', 'Archery']];
+const LIVE_TABS = [['wrestling', 'Бөх', 'Wrestling'], ['racing', 'Морь', 'Racing'], ['archery', 'Сур', 'Archery']];
 const liveLog = [];
-let liveTab = 'wrestling', liveFocus = null, liveField = null, viewers = 12400;
+let liveTab = 'wrestling', liveFocus = null, liveField = null;
 const liveStart = Date.now();
 
 function watchLive(i) {
@@ -652,13 +432,12 @@ function buildLive() {
   const root = $('#live-root'); if (!root) return;
   root.innerHTML = `<div class="lv-live">
     <div class="lv-live-main">
-      <div class="lv-live-tabs" role="tablist">${LIVE_TABS.map(([id, ic, mn, en]) => `<button type="button" role="tab" data-tab="${id}">${ic} ${t(mn, en)}</button>`).join('')}</div>
+      <div class="lv-live-tabs" role="tablist">${LIVE_TABS.map(([id, mn, en]) => `<button type="button" role="tab" data-tab="${id}">${sportIcon(id)} ${t(mn, en)}</button>`).join('')}</div>
       <div class="lv-screen">
         <div class="lv-screen-field" id="lv-live-field"></div>
         <div class="lv-screen-top">
           <span class="lv-live-badge"><i></i>LIVE</span><span class="lv-live-time" id="lv-live-time">00:00</span>
-          <span class="lv-live-viewers">👁 <b id="lv-live-viewers">—</b></span>
-          <span class="lv-live-sim">${t('СИМУЛЯЦ', 'SIMULATION')}</span>
+          <span class="lv-live-sim">${t('Демо', 'Demo')}</span>
         </div>
         <div class="lv-lower" id="lv-lower"></div>
       </div>
@@ -666,17 +445,12 @@ function buildLive() {
     </div>
     <aside class="lv-live-side">
       <div class="lv-panel lv-score" id="lv-score"></div>
-      <div class="lv-panel lv-log"><span class="lv-kicker">${t('ҮЙЛ ЯВДЛЫН ТҮҮХ', 'PLAY-BY-PLAY')}</span><ol id="lv-log"></ol></div>
+      <div class="lv-panel lv-log"><span class="lv-kicker">${t('Талбайн тэмдэглэл', 'Field notes')}</span><ol id="lv-log"></ol></div>
     </aside>
   </div>
   <div class="lv-live-bottom">
-    <div class="lv-panel"><div class="lv-head" style="margin-bottom:16px"><div><span class="lv-kicker">${t('LIVE ЧАТ', 'LIVE CHAT')}</span></div></div><div data-comments="live"></div></div>
-    <div class="lv-panel lv-official">
-      <span class="lv-kicker">${t('АЛБАН ЁСНЫ ДАМЖУУЛАЛТ', 'OFFICIAL BROADCAST')}</span>
-      <h3>${t('Жинхэнэ наадмыг шууд үзэх', 'Watch the real Naadam live')}</h3>
-      <p>${t('Энэ хуудасны Live нь сургалтын симуляц. Улсын баяр наадмын албан ёсны шууд дамжуулалтыг үндэсний телевизийн сайтаас шалгаарай.', 'The live view on this page is a learning simulation. Check the national broadcaster for the official Naadam stream.')}</p>
-      <a class="lv-btn red" href="https://www.mnb.mn" target="_blank" rel="noopener">MNB · mnb.mn ↗</a>
-    </div>
+    <div class="lv-panel"><div class="lv-head" style="margin-bottom:16px"><div><span class="lv-kicker">${t('Үзэгчдийн сэтгэгдэл', 'From the spectators')}</span></div></div><div data-comments="live"></div></div>
+
   </div>`;
   $$('[data-tab]', root).forEach(b => b.addEventListener('click', () => setLiveTab(b.dataset.tab)));
   mountComments($('[data-comments="live"]', root), 'live');
@@ -725,7 +499,7 @@ function renderLiveControls() {
   } else {
     const a = last('archery');
     box.innerHTML = `<button type="button" class="lv-btn red" data-act="archpause">${a?.paused ? '▶ '+t('Үргэлжлүүлэх','Resume') : 'Ⅱ '+t('Түр зогсоох','Pause view')}</button>
-      <a class="lv-btn ghost" href="#archery">${t('50 харваач · TARGET VIEW', '50 archers · TARGET VIEW')} ↗</a>
+      <a class="lv-btn ghost" href="#archery">${t('Сурын талбай', 'Archery field')} ↗</a>
       <button type="button" class="lv-btn ghost" data-act="gender">${a?.gender === 'female' ? t('Эрэгтэй рүү','Men') : t('Эмэгтэй рүү','Women')}</button>`;
 
   }
@@ -743,7 +517,7 @@ function renderLiveScore() {
     if (!packet) { box.textContent = t('512 бөхийн тэмцээнд холбогдож байна…', 'Connecting to the tournament…'); lower.textContent = ''; return; }
     const focus = liveFocus !== null && getWrestler(liveFocus) ? `<p class="lv-focus">⭐ ${t('Таны дагаж буй', 'Following')}: <b>${esc(legendName(getWrestler(liveFocus)))}</b></p>` : '';
     box.innerHTML = `<span class="lv-kicker">${packet.round} / 9 ${t('ДАВАА', 'ROUNDS')} · 512 ${t('БӨХ', 'WRESTLERS')}</span>
-      <div class="lv-kpis"><div><b>${packet.activeBouts}</b><small>${t('Барилдаж буй хос', 'Active bouts')}</small></div><div><b>${packet.remainingWrestlers}</b><small>${t('Үлдсэн бөх', 'Remaining')}</small></div><div><b>${packet.completedBouts}/511</b><small>${t('Дууссан', 'Completed')}</small></div></div>${focus}`;
+      <div class="lv-kpis"><div><b>${packet.activeBouts}</b><small>${t('Барилдаж буй хос', 'Active bouts')}</small></div><div><b>${packet.remainingWrestlers}</b><small>${t('Үлдсэн бөх', 'Remaining')}</small></div><div><b>${packet.completedBouts}</b><small>${t('511-ээс дууссан', 'of 511 completed')}</small></div></div>${focus}`;
     if (packet.status === 'finished') {
       box.innerHTML += `<button type="button" class="lv-side" data-profile="${packet.champion}">${avatar(packet.champion)}<span><b>${esc(t(packet.championName, packet.championNameEn))}</b><small>🏆 ${t('Тэмцээний түрүү', 'Champion')}</small></span></button>`;
       lower.innerHTML = `<b>🏆 ${esc(t(packet.championName, packet.championNameEn))}</b><span>${t('9 даваад түрүүллээ', 'Winner of all nine rounds')}</span>`;
@@ -815,10 +589,9 @@ window.addEventListener('naadam:page', e => { if (e.detail.page === 'live') setL
 setInterval(() => {
   const s = liveTab === 'wrestling' && wrestlingTracker.packet ? wrestlingTracker.packet.second
     : liveTab === 'archery' && last('archery') ? last('archery').second : Math.floor((Date.now() - liveStart) / 1000);
-  const tm = $('#lv-live-time'), vw = $('#lv-live-viewers');
+  const tm = $('#lv-live-time');
   if (tm) tm.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-  viewers = Math.max(8000, viewers + Math.round((Math.random() - .45) * 120));
-  if (vw) vw.textContent = (viewers / 1000).toFixed(1) + 'k';
+
 }, 1000);
 
 /* ---------------- Boot + language/theme refresh ---------------- */
@@ -857,7 +630,6 @@ syncWrestling();
 function buildAll() {
   setFieldLabels({tribune: t('ШҮҮГЧИЙН ТАВЦАН', 'JUDGES'), start: t('ГАРАА', 'START'), finish: t('БАРИА', 'FINISH'), km: t('км', 'km'), uukhai: t('Уухай!', 'Uukhai!'), wind: t('САЛХИ', 'WIND'), m: t('м', 'm'), ms: t('м/с', 'm/s'), men: t('ЭРЭГТЭЙ', 'MEN'), women: t('ЭМЭГТЭЙ', 'WOMEN'), round: t('ҮЕ', 'ROUND'), finished: t('ДУУСЛАА', 'FINISHED'), lang: t('mn', 'en')});
   buildHero();
-  decorateSportCards();
   buildHomeSections();
   buildSportPages();
   wrestlingTracker.updateNames();

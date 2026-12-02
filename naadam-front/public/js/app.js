@@ -1,6 +1,7 @@
 // NAADAM frontend — simulated sport events are explicitly marked as DEMO.
 import {validRacePacket, filterHorses} from './racing.js';
 import {ArcheryDemo} from './archery.js';
+import {initFieldViews} from './field-view.js';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const pages=['home','wrestling','racing','archery','live'];
@@ -104,5 +105,6 @@ function syncArchery(){archeryDemo.sync(!$('#splash')&&(currentPage==='archery'|
 window.addEventListener('naadam:entered',syncArchery,{once:true});
 onHash();
 window.naadamApp={selectRacer,archery:archeryDemo,get page(){return currentPage}};
+initFieldViews();
 // Sticky header: доош гүйлгэсэн үед "scrolled" класс нэмж header-ийг нарийсгана.
 {const bar=$('.topbar');const onScroll=()=>bar.classList.toggle('scrolled',window.scrollY>24);window.addEventListener('scroll',onScroll,{passive:true});onScroll()}

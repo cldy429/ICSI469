@@ -1,6 +1,6 @@
 # NAADAM / Эрийн гурван наадам
 
-A responsive web app about the Mongolian Naadam festival: wrestling, horse racing and archery. It uses real photos, real champion facts, an interactive Naadam field and a simulated live view. **All bout results, win chances, race data and scores are simulated demo data.** The site does not show official live Naadam results.
+A responsive web app about the Mongolian Naadam festival: wrestling, horse racing and archery. It uses real photos, champion profiles, interactive fields and a simulated live view. **All bout results, race data and scores are simulated demo data.** The site does not show official live Naadam results.
 
 ## Run locally
 
@@ -43,9 +43,9 @@ The API provides:
 - `POST /api/comments/:id/like`: increment a comment's likes.
 - `POST /api/subscribe`: save or update a demo subscription.
 
-Wrestler, horse and archer profiles persist in the Cloudflare D1 database **`naadam-db`**, accessed by the backend through `env.DB`. Comments, likes and subscriptions persist in `NaadamRoom`, which also coordinates chat SSE. Wrestling uses `WrestlingArena` through `env.WRESTLING`, horse racing uses `RacingArena` through `env.RACING`, and archery uses `ArcheryArena` through `env.ARCHERY`. Viewers of the same division/speed share that sport's timeline and results. Local data is separate from deployed data: the combined frontend/API dev session uses `naadam-front/.wrangler/state`, while standalone API development uses `naadam-api/.wrangler/state`. The frontend dev command passes its persistence directory to the migration command so both use the same local D1 instance. Photos are loaded from Wikimedia Commons.
+Wrestler, horse and archer profiles persist in the Cloudflare D1 database **`naadam-db`**, accessed by the backend through `env.DB`. Comments, likes and subscriptions persist in `NaadamRoom`, which also coordinates chat SSE. Wrestling uses `WrestlingArena` through `env.WRESTLING`, horse racing uses `RacingArena` through `env.RACING`, and archery uses `ArcheryArena` through `env.ARCHERY`. Viewers of the same division/speed share that sport's timeline and results. Local data is separate from deployed data: the combined frontend/API dev session uses `naadam-front/.wrangler/state`, while standalone API development uses `naadam-api/.wrangler/state`. The frontend dev command passes its persistence directory to the migration command so both use the same local D1 instance. Home photos are bundled in `naadam-front/public/assets`; individual wrestler portraits use Wikimedia Commons.
 
-Every page shows all recent comments by default, including general comments posted on the home page. The comment panel offers an explicit topic filter and keeps the topic badge on each entry. Successful submissions appear immediately and stay visible if an older refresh response arrives afterward.
+Comments are available in a collapsible home section and on the Live page. Both show all recent comments by default, offer an explicit topic filter and keep the topic badge on each entry. Successful submissions appear immediately and stay visible if an older refresh response arrives afterward.
 
 ## Wrestler database and preparation
 
@@ -184,7 +184,7 @@ The backend's `predeploy` script applies pending D1 migrations remotely before d
 
 The backend configuration preserves `NaadamRoom` through migration `v1`, adds `WrestlingArena` through `v2`, `RacingArena` through `v3` and `ArcheryArena` through `v4`. Wrangler applies the Durable Object migrations during deployment; existing comments and subscriptions remain in their original class. The backend's `npm run deploy` applies pending D1 migrations, including the horse and archer tables, before publishing the Worker. The frontend's `API` binding points to the Worker named `naadam-api`. Both Workers must belong to the same Cloudflare account. If you change the backend name, update the frontend's `services[0].service` value too.
 
-Open the **naadam-front** deployment URL. Verify `/api/health`, then open `/#wrestling`. Subscribe, comment and like requests are processed by the backend through this frontend URL.
+Open the **naadam-front** deployment URL. Verify `/api/health`, then open `/#wrestling`. Comment and like requests are processed by the backend through this frontend URL.
 
 To connect a purchased domain, open the deployed **naadam-front** Worker in the Cloudflare dashboard, then **Settings → Domains & Routes → Add → Custom Domain** and enter your domain. The domain's zone must already be active in that Cloudflare account. The backend continues to work through the existing service binding.
 
@@ -220,16 +220,17 @@ The check commands build the deployment packages locally using `wrangler deploy 
 
 ## Screens
 
-- **Home:** photo hero with a countdown, legendary champions, the 2026 State Naadam summary, fan comments and subscription plans.
-- **Wrestling:** a full-viewport overhead stadium streams a complete 512-wrestler, nine-round tournament with up to 16 simultaneous bouts. Each pair remains connected by a line, with a lightning effect during grappling. Winners glow and fallen wrestlers rotate and dim before leaving the field. The crowd meter runs from 1 to 5. Spectators clap, shout and raise their hands; a level-5 win produces shout bubbles with the winner's name. Named markers vary in size, color and symbol by rank. Tap a wrestler to open their prepared profile and the compact pair panel. Round progress, completed results and the 2026 State Naadam summary are below the stadium.
+- **Home:** a photo introduction, three sport entries, a compact champion directory and collapsible viewer comments. Warm paper, copper red and deep blue colors, geometric border ornaments, line icons and framed buttons are defined in `public/css/naadam.css` and `public/js/identity.js`. New visitors start in light mode; saved theme preferences remain available. Photo credits are shown in the caption and a shared sources section.
+- **Wrestling:** an overhead stadium uses the same preview dimensions as racing and archery, with round progress and completed results in the sidebar. It streams a complete 512-wrestler, nine-round tournament with up to 16 simultaneous bouts. Each pair remains connected by a line, with a lightning effect during grappling. Winners glow and fallen wrestlers rotate and dim before leaving the field. The crowd meter runs from 1 to 5. Spectators clap, shout and raise their hands; a level-5 win produces shout bubbles with the winner's name. Named markers vary in size, color and symbol by rank. Tap a wrestler to open their prepared profile and the compact pair panel.
 - **Racing:** a terrain map with 100 streamed horses, gold leading markers, checkpoints, start/finish camps and a traveled-route highlight. Tap a marker or search the complete 100-horse roster to follow one horse and inspect its D1 profile and telemetry. The first three finishers appear on the podium in their crossing order.
-- **Archery:** 50 D1-backed fictional archers, divided into 25 men and 25 women, automatically shoot in a shared server demo. TARGET VIEW shows the full field or the target close-up, arrow flight and impact, falling sur and judges' "Уухай!". The sidebar has speeds, local pause/resume, current arrows, searchable standings and a profile card with scores per round. A champion appears after all 400 arrows of a division finish. The guide to Khalkh, Uriankhai and Buryat styles remains below the view.
-- **Live:** a simulated broadcast with Wrestling / Racing / Archery tabs, a LIVE badge and timer, a scoreboard, a play-by-play log and a live chat. The "Live үзэх" button in a wrestler's profile opens this page and follows that wrestler. A link points to the national broadcaster (mnb.mn) for the real Naadam stream.
+- **Archery:** 50 D1-backed fictional archers, divided into 25 men and 25 women, automatically shoot in a shared server demo. The visual shows the full field or the target close-up, arrow flight and impact, falling sur and judges' "Уухай!". The sidebar has speeds, local pause/resume, current arrows, searchable standings and a profile card with scores per round. A champion appears after all 400 arrows of a division finish.
+- **Live:** Wrestling / Racing / Archery tabs, a LIVE badge and timer, a scoreboard, field notes and viewer comments. The "Live үзэх" button in a wrestler's profile opens this page and follows that wrestler. Audience counters, paid plan offers and estimated win probabilities have been removed.
 
 ## Controls
 
-- Navbar: Нүүр, Бөх, Морь, Сур харваа, Live. Language and theme switches are on the right.
-- Wrestling: select 1×, 5× or 10× in the stadium HUD. Bouts and rounds advance automatically on the server. Tap a marker or result name to inspect a profile; the compact pair panel has fullscreen and close controls. After the champion is decided, "Шинэ демо" starts another shared tournament at the selected speed.
+- Navbar: Нүүр, Бөх, Морь, Сур харваа, Шууд. Language and theme switches are on the right; phones use a menu button.
+- Each sport's field toolbar has a **Томруулах** control. It expands that same field to fill the viewport below the header without recreating its SVG or interrupting the stream. **Багасгах** or **Escape** restores the preview and focus; navigation also closes the expanded view. Preview height is shared across all three sports and adapts to screen size.
+- Wrestling: select 1×, 5× or 10× in the stadium HUD. Bouts and rounds advance automatically on the server. Tap a marker or result name to inspect a profile; the compact pair panel has a close control. After the champion is decided, "Шинэ демо" starts another shared tournament at the selected speed.
 - Racing: pause/resume the local display, select a horse, search by name/bib/people/region, switch between the first ten and all 100, or choose an age-class demo.
 - Archery: men / women, 1× / 5× / 10× automatic demo, pause/resume, full-field/target cameras, searchable profiles and a new demo after completion.
 - Sound button turns on the synthesized crowd, hoof and arrow sounds.

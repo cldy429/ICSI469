@@ -5,8 +5,8 @@
   var root = document.documentElement;
   var saved = null;
   try { saved = localStorage.getItem(KEY); } catch (e) {}
-  // Анх орж буй хүнд сайтын үндсэн өнгө болох харанхуй горим.
-  var theme = saved === 'light' ? 'light' : 'dark';
+  // Шинэ зочинд дулаан, цайвар өнгө; хадгалсан сонголтыг хэвээр ашиглана.
+  var theme = saved === 'dark' ? 'dark' : 'light';
   root.dataset.theme = theme;
 
   function apply(next) {
@@ -14,7 +14,7 @@
     root.dataset.theme = next;
     try { localStorage.setItem(KEY, next); } catch (e) {}
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', next === 'light' ? '#f6efe3' : '#071b2c');
+    if (meta) meta.setAttribute('content', next === 'light' ? '#f2ecde' : '#222b2a');
     var btn = document.getElementById('theme-toggle');
     if (btn) btn.setAttribute('aria-pressed', String(next === 'light'));
   }
@@ -22,6 +22,7 @@
   // Товч дарсан цэгээс шинэ өнгө тойрог хэлбэрээр тэлж шилжинэ (View Transitions API).
   // Энэ API байхгүй хөтөч дээр өнгөнүүд зөөлөн (transition) солигдоно.
   function switchTheme(btn) {
+    if (root.classList.contains('theme-vt')) return;
     var next = theme === 'light' ? 'dark' : 'light';
     btn.classList.remove('spin'); void btn.offsetWidth; btn.classList.add('spin');
     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,13 +36,18 @@
     }
     var r = btn.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     var end = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.style.setProperty('--theme-x', x + 'px');
+    root.style.setProperty('--theme-y', y + 'px');
+    root.style.setProperty('--theme-radius', end + 'px');
     root.classList.add('theme-vt');
     var vt = document.startViewTransition(function () { apply(next); });
-    vt.ready.then(function () {
-      root.animate({clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + end + 'px at ' + x + 'px ' + y + 'px)']},
-        {duration: 650, easing: 'cubic-bezier(.4, 0, .2, 1)', pseudoElement: '::view-transition-new(root)'});
-    }).catch(function () {});
-    vt.finished.then(function () { root.classList.remove('theme-vt'); }, function () { root.classList.remove('theme-vt'); });
+    // CSS animates the snapshot directly; it does not depend on animate() pseudo-element support.
+    vt.ready.catch(function () {});
+    function done() {
+      root.classList.remove('theme-vt');
+      ['--theme-x', '--theme-y', '--theme-radius'].forEach(function (name) { root.style.removeProperty(name); });
+    }
+    vt.finished.then(done, done);
   }
 
   // Нар ↔ сар хэлбэр хувирдаг дүрс: харанхуй горимд нар (гэрэл рүү шилжих), гэрэлтэй горимд сар.
