@@ -49,15 +49,15 @@
 .wt-map { grid-area: 1 / 1; position: relative; min-width: 0; }
 .wt-map svg { position: absolute; inset: 0; }
 .wt-crowd-effects { pointer-events: none; }
-.wt-fan-figure { visibility: hidden; opacity: 0; transform: translateY(3px) scale(.68); transition: opacity .2s, transform .2s, visibility .2s; }
-.wt-cheering .wt-fan-figure { visibility: visible; opacity: 1; transform: none; }
+.wt-fan-figure { opacity: .94; transform: translateY(2px) scale(.56); transition: opacity .25s, transform .35s; }
+.wt-cheering .wt-fan-figure { opacity: 1; transform: scale(.72); }
 .wt-cheering .wt-fan-seat { opacity: 0; }
 .wt-fan-person { filter: drop-shadow(0 1px 1.5px #081719); }
 .wt-fan-shirt { fill: var(--fan-shirt); stroke: #15262a; stroke-width: 1.1; }
 .wt-fan-head, .wt-fan-arm circle { fill: var(--fan-skin); stroke: #49312a; stroke-width: .7; }
 .wt-fan-hair, .wt-fan-mouth { fill: #292025; }
 .wt-fan-eyes { fill: none; stroke: #292025; stroke-width: 1.5; stroke-linecap: round; }
-.wt-fan-arm path { fill: none; stroke: var(--fan-skin); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.wt-fan-arm path { fill: none; stroke: var(--fan-shirt); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .wt-cheering.wt-fan-clap .wt-fan-arm { animation: wt-fan-clap .55s ease-in-out var(--fan-delay) infinite; }
 .wt-cheering.wt-fan-shout .wt-fan-mouth { transform-box: fill-box; transform-origin: center; animation: wt-fan-shout .65s ease-in-out var(--fan-delay) infinite alternate; }
 .wt-cheering.wt-fan-shout .wt-fan-person, .wt-cheering.wt-fan-wave .wt-fan-person { animation: wt-fan-bob .7s ease-in-out var(--fan-delay) infinite alternate; }
@@ -103,7 +103,14 @@
 .wt-trails polyline { stroke: var(--wt-rank, #fff); stroke-width: 1.4; stroke-opacity: .45; stroke-dasharray: 2 4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .wt-link { fill: none; stroke: #e8e8cf; stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; filter: drop-shadow(0 1px 1px #14232a); pointer-events: none; }
 .wt-selected .wt-link { stroke: #fff8db; stroke-width: 3; }
-.wt-marker { color: var(--wt-rank, #fff); cursor: pointer; outline: none; }
+.wt-marker { color: var(--wt-rank, #fff); cursor: pointer; outline: none; transform-box: view-box; transform-origin: 0 0; transition: transform var(--wt-move-duration, 1000ms) linear; }
+.wt-figure { transform-origin: 0 0; transition: transform .22s ease-out; }
+.wt-pair-hit { fill: none; stroke: transparent; stroke-width: 26; pointer-events: stroke; cursor: zoom-in; }
+.wt-previewed .wt-token { stroke-width: 3.7; filter: drop-shadow(0 0 4px #e7d2a071); }
+.wt-previewed .wt-link { stroke: #fff2c9; stroke-width: 3; }
+.wt-snap .wt-marker { transition: none; }
+.wt-arriving { animation: wt-bout-arrive .28s ease-out; }
+@keyframes wt-bout-arrive { from { opacity: 0; } to { opacity: 1; } }
 .wt-hit { fill: transparent; }
 .wt-token { fill: #14232a; stroke: currentColor; stroke-width: 2.5; }
 .wt-selected .wt-token { stroke-width: 4; }
@@ -237,6 +244,59 @@
 .wrestling-bracket { margin-top: 32px; }
 .wrestling-bracket .bracket-foot strong { color: var(--goldLight); }
 
+/* Hover/focus close-up, shared by the stadium and Live field. */
+.wt-duel { position: fixed; z-index: 100; transform: translateX(-50%); max-height: calc(100svh - 100px); overflow: auto; overscroll-behavior: contain; background: var(--na-surface, #f5eedf); color: var(--na-ink, #263f49); border: 1px solid var(--na-line, #cdbf9e); border-top: 3px solid var(--na-accent, #a14b38); box-shadow: 0 15px 60px #071c3240; animation: wt-duel-appear .16s ease-out; }
+.wt-duel[hidden] { display: none !important; }
+.wt-duel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--na-line, #cdbf9e); }
+.wt-duel-header > div { display: flex; align-items: center; gap: 12px; }
+.wt-duel-live { color: var(--na-accent, #a14b38); font: 600 9px var(--sans, sans-serif); letter-spacing: .08em; white-space: nowrap; }
+.wt-duel-heading { font: 500 11px var(--sans, sans-serif); color: var(--na-muted, #6d7366); }
+.wt-duel-actions { flex: none; }
+.wt-duel-actions button { min-height: 30px; padding: 5px 9px; color: var(--na-blue, #294d60); background: transparent; border: 1px solid var(--na-line, #cdbf9e); font: 500 10px var(--sans, sans-serif); cursor: pointer; }
+.wt-duel-actions button[aria-pressed="true"] { color: var(--na-paper, #f2ecde); background: var(--na-blue, #294d60); border-color: var(--na-blue, #294d60); }
+.wt-duel-actions .wt-duel-close { width: 30px; padding: 0; font-size: 21px; }
+.wt-duel-content { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(280px, 1.9fr) minmax(150px, 1fr); gap: 16px; padding: 18px; align-items: center; }
+.wt-duel-profile { min-width: 0; padding-left: 12px; border-left: 2px solid var(--duel-rank, #bda465); }
+.wt-duel-profile-top { display: flex; align-items: center; gap: 7px; }
+.wt-duel-rank-mark { display: grid; place-items: center; width: 24px; height: 24px; color: var(--duel-rank); background: #183942; font-size: 14px; }
+.wt-duel-side { color: var(--na-muted, #6d7366); font: 500 8px var(--sans, sans-serif); letter-spacing: .04em; }
+.wt-duel-profile h3 { margin: 11px 0 7px; color: var(--na-blue, #294d60); font: 600 20px/1.35 var(--serif, serif); overflow-wrap: anywhere; }
+.wt-duel-profile p { font: 11px/1.7 var(--sans, sans-serif); margin: 3px 0; overflow-wrap: anywhere; }
+.wt-duel-title { color: var(--na-accent, #a14b38); }
+.wt-duel-home { color: var(--na-muted, #6d7366); min-height: 36px; }
+.wt-duel-profile dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 10px; }
+.wt-duel-profile dt { font: 9px/1.6 var(--sans, sans-serif); color: var(--na-muted, #6d7366); }
+.wt-duel-profile dd { font: 600 16px/1.6 var(--serif, serif); margin: 0; color: var(--na-blue, #294d60); }
+.wt-duel-state { display: block; color: var(--na-muted, #6d7366); font: 500 10px/1.7 var(--sans, sans-serif); }
+.wt-duel-profile[data-state="winner"] .wt-duel-state { color: var(--na-accent, #a14b38); font-weight: 700; }
+.wt-duel-profile[data-state="fallen"] .wt-duel-state { text-decoration: line-through; }
+.wt-duel-profile-button { display: block; margin-top: 10px; padding: 0 0 3px; border: 0; border-bottom: 1px solid var(--na-line, #cdbf9e); background: transparent; color: var(--na-blue, #294d60); font: 500 10px/1.6 var(--sans, sans-serif); cursor: pointer; }
+.wt-duel-profile-button:disabled { opacity: .4; cursor: default; }
+.wt-duel button:focus-visible { outline: 2px solid var(--na-accent, #a14b38); outline-offset: 3px; }
+.wt-duel-center { min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+.wt-duel-phase { margin: 0; color: var(--na-blue, #294d60); font: 600 16px/1.5 var(--serif, serif); text-align: center; min-height: 24px; }
+.wt-duel-scene { display: block; width: 100%; height: auto; }
+.wt-duel-shadow { fill: #8a9974; opacity: .35; }
+.wt-duel-spacing { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 5px 12px; font: 10px var(--sans, sans-serif); }
+.wt-duel-proximity { color: var(--na-accent, #a14b38); }
+.wt-duel-update { color: var(--na-muted, #6d7366); font-size: 9px; }
+@keyframes wt-duel-appear { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+@media (max-width: 720px) {
+  .wt-duel-content { grid-template-columns: 1fr 1fr; gap: 16px; padding: 14px; }
+  .wt-duel-center { grid-column: 1 / -1; grid-row: 1; }
+  .wt-duel-profile[data-profile-side="0"] { grid-column: 1; grid-row: 2; }
+  .wt-duel-profile[data-profile-side="1"] { grid-column: 2; grid-row: 2; }
+  .wt-duel-profile h3 { font-size: 17px; margin-top: 8px; }
+  .wt-duel-profile p { font-size: 10px; }
+  .wt-duel-home { min-height: 32px; }
+  .wt-duel-profile dl { margin: 9px 0; }
+  .wt-duel-scene { max-height: 185px; }
+  .wt-duel-header { padding: 10px; }
+  .wt-duel-header > div { gap: 7px; }
+  .wt-duel-heading { font-size: 9px; }
+  .wt-duel-actions button { padding-inline: 6px; }
+}
+
 @media (max-width: 850px) {
   .wrestling-tracker { --wt-gutter: 25px; --wt-nav-height: 78px; }
 }
@@ -252,4 +312,8 @@
 @media (prefers-reduced-motion: reduce) {
   .wt-bolt-fork, .wt-spectator.wt-cheering :is(.wt-fan-arm, .wt-fan-mouth, .wt-fan-person) { animation: none; }
   .wt-fan-figure { transition: none; }
+  .wt-marker { transition: none; }
+  .wt-figure { transition: none; }
+  .wt-duel { animation: none; }
+  .wt-arriving { animation: none; }
 }

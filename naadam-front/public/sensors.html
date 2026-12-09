@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <meta name="theme-color" content="#f2ecde"/>
+  <meta name="referrer" content="no-referrer"/>
+  <title>Камер, дууны demo · НААДАМ</title>
+  <link rel="stylesheet" href="./css/styles.css"/>
+  <link rel="stylesheet" href="./css/extras.css?v=animations-2"/>
+  <link rel="stylesheet" href="./css/naadam.css"/>
+  <link rel="stylesheet" href="./css/sensors.css"/>
+  <script src="./js/theme.js?v=animations-2"></script>
+</head>
+<body>
+<div class="app">
+  <div class="top-line"></div>
+  <header class="topbar">
+    <a class="brand" href="./#home" aria-label="Наадам нүүр хуудас"><span class="brand-symbol" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M24 3 45 24 24 45 3 24ZM12 12h24v24H12ZM24 3v12l9 9-9 9-9-9 9-9m21 9H33M24 45V33M3 24h12"/></svg></span><span class="brand-word">НААДАМ<small>Эрийн гурван наадам</small></span></a>
+    <nav class="nav" aria-label="Үндсэн цэс"><a class="nav-link" href="./#home">Нүүр</a><a class="nav-link" href="./#wrestling">Бөх</a><a class="nav-link" href="./#racing">Морь</a><a class="nav-link" href="./#archery">Сур харваа</a><a class="nav-link active" href="./sensors.html">Камер, дуу</a></nav>
+    <div class="top-actions"><span class="na-demo-label">БОДИТ DEMO</span><button type="button" class="icon-button menu-toggle" id="menu-toggle" aria-label="Цэс нээх" aria-expanded="false">☰</button></div>
+  </header>
+  <nav class="mobile-nav" id="mobile-nav" hidden><a href="./#home">Нүүр</a><a href="./#wrestling">Бөх</a><a href="./#racing">Морь</a><a href="./#archery">Сур харваа</a><a href="./sensors.html">Камер, дуу</a></nav>
+  <main class="sd-main">
+    <div class="sd-heading"><div><span class="micro-label">ТУРШИЛТЫН ТАЛБАЙ</span><h1>Камер ба <em>дуу.</em></h1><p>Утасны бодит дүрсээс хүнийг дагаж, дуу ихтэй хэсгийг талбай дээр харах.</p></div><a class="sd-back" href="./#home">Наадам руу буцах ↗</a></div>
+    <p id="sd-alert" role="alert" hidden></p>
+    <p id="sd-local-note" class="sd-note" hidden>Та компьютерийн local хувилбар дээр байна. Утаснуудтай QR-аар холбохын тулд энэ шинэчлэлийг байршуулсны дараа HTTPS сайтаасаа өрөө үүсгээрэй.</p>
+    <section class="sd-lobby sd-paper" id="sd-lobby">
+      <div><span class="micro-label">01 / НЭГ ӨРӨӨНД ХОЛБОХ</span><h2>Хоёр утас. Нэг талбай.</h2><p>Компьютер дээр өрөө үүсгээд, хоёр утсаараа QR уншуулна. Камер, микрофоныг утас тус бүр дээр өөрөө асаана.</p><button type="button" class="na-button na-button-primary" id="sd-create">Demo өрөө үүсгэх ↗</button></div>
+      <form id="sd-join"><label for="sd-join-link">Холбогдох холбоос байгаа бол</label><input id="sd-join-link" type="url" placeholder="Утсанд зориулсан холбоосоо оруулах" required/><button type="submit" class="na-button">Өрөөнд орох →</button></form>
+    </section>
+    <section id="sd-session" hidden>
+      <div class="sd-room-bar"><div><span>ӨРӨӨ</span><b id="sd-room-code"></b><small id="sd-role"></small></div><span id="sd-connection" role="status">Холбогдож байна…</span><button type="button" class="sd-small-button" id="sd-view-link" hidden>Үзэх холбоос хуулах</button><button type="button" class="sd-small-button" id="sd-end" hidden>Demo дуусгах</button></div>
+      <div class="sd-layout">
+        <section class="sd-monitor sd-paper">
+          <div class="sd-panel-heading"><div><span class="micro-label">ТАЛБАЙН ШУУД БАЙДАЛ</span><h2 id="sd-dominant">Микрофонуудыг хүлээж байна</h2></div><span class="sd-live-dot" id="sd-live-status">Хүлээж байна</span></div>
+          <div id="sd-field" class="sd-field" role="group" aria-label="Хүн болон найман хэсгийн дууны түвшинг харуулах талбай"></div>
+          <div class="sd-metrics"><div><b id="sd-people-count">0</b><span>Танигдсан хүн</span></div><div><b id="sd-mic-count">0 / 8</b><span>Идэвхтэй микрофон</span></div><div><b id="sd-camera-count">0</b><span>Идэвхтэй камер</span></div></div>
+          <p class="sd-field-note" id="sd-field-note">Утас холбогдсоны дараа бодит хэмжилт гарна.</p>
+        </section>
+        <aside class="sd-owner" id="sd-owner" hidden>
+          <section class="sd-paper sd-phone-links"><span class="micro-label">02 / УТАСНУУДАА ХОЛБОХ</span><h2>QR уншуулаарай</h2><div id="sd-qr-links" class="sd-qr-links"></div><p>Утас 1 зүүн талд, утас 2 баруун талд. Нэг талбайг харах хоёр камерын буланг ижил дарааллаар заана.</p></section>
+          <section class="sd-paper sd-vision-setup"><span class="micro-label">03 / ХҮН ТАНИХ СЕРВЕР</span><h2 id="sd-vision-status">Сервер холбогдоогүй</h2><p id="sd-vision-detail">Компьютер дээр хүн таних серверийг эхлүүлнэ.</p><details><summary>Компьютерээс эхлүүлэх</summary><p>Төслийн хавтас дахь Terminal-д дараах командыг ажиллуулна.</p><code id="sd-vision-command"></code><button type="button" id="sd-copy-command" class="sd-small-button">Команд хуулах</button><p>Server key асуухад доорх түлхүүрийг хуулж оруулаад Enter дарна.</p><button type="button" id="sd-copy-key" class="sd-small-button">Серверийн түлхүүр хуулах</button><p>Эхний удаа YOLO загвар болон сангуудыг татна. Энэ компьютер асаалттай үед танилт ажиллана.</p></details></section>
+        </aside>
+        <section class="sd-paper sd-sender" id="sd-sender" hidden>
+          <span class="micro-label">УТАСНААС ДАМЖУУЛАХ</span><h2 id="sd-phone-title">Утсаа байрлуулах</h2>
+          <div class="sd-sender-settings"><label>Утасны нэр<input id="sd-device-name" maxlength="40" value="Утас"/></label><label>Байрлуулах хэсэг<select id="sd-sector"></select></label><label>Камер<select id="sd-facing"><option value="environment">Арын камер</option><option value="user">Урд камер</option></select></label></div>
+          <div class="sd-checks"><label><input type="checkbox" id="sd-camera-on" checked/>Камер</label><label><input type="checkbox" id="sd-mic-on" checked/>Микрофон</label></div>
+          <div class="sd-send-controls"><button type="button" class="na-button na-button-primary" id="sd-start">Камер, микрофон асаах</button><button type="button" class="na-button" id="sd-stop" hidden>Дамжуулалтыг зогсоох</button><span id="sd-capture-status" role="status">Бэлэн</span></div>
+          <div class="sd-video-box" id="sd-video-box" hidden><video id="sd-video" autoplay muted playsinline></video><canvas id="sd-overlay" aria-label="Камерын талбайн дөрвөн буланг дарааллаар сонгох"></canvas></div>
+          <div class="sd-calibration" id="sd-calibration" hidden><p id="sd-corner-instruction">Талбайн ижил 4 буланг 1 → 2 → 3 → 4 дарааллаар заана.</p><div class="sd-corner-reference" aria-label="Талбай дээрх булангийн дугаар"><span>1</span><span>2</span><span>4</span><span>3</span></div><p>Эсрэг камераас харахад 1-р булан дэлгэцийн өөр талд байж болно. Хоёр утсан дээр газар дээрх ижил булангуудыг сонгоорой. Бүтэн кадр сонгох нь нэг камераар хурдан туршихад зориулагдсан.</p><div><button type="button" id="sd-mark-corners" class="sd-small-button">4 буланг заах</button><button type="button" id="sd-full-frame" class="sd-small-button">Кадрыг бүхэлд нь талбай гэж авах</button></div></div>
+          <div class="sd-mic-reading"><div><span>СЕРВЕРЭЭС ИРСЭН ДУУНЫ ТҮВШИН</span><b id="sd-own-level">—</b></div><progress id="sd-own-meter" value="0" max="5" aria-label="Утасны микрофоны дууны түвшин"></progress><button type="button" id="sd-audio-calibrate" class="sd-small-button" disabled>Чимээгүй орчныг дахин хэмжих</button><p id="sd-calibrate-status">Асаах үед эхний 3 секунд чимээгүй байгаарай.</p></div>
+          <p class="sd-note">Утсаа хөдөлгөөнгүй байрлуулж, дэлгэцийг асаалттай байлгаарай. Камерыг хөдөлгөх эсвэл эргүүлэхэд талбайн буланг дахин заана. Зогсоох товч камер, микрофоныг хоёуланг нь унтраана.</p>
+        </section>
+      </div>
+      <section class="sd-paper sd-devices-panel"><div class="sd-panel-heading"><div><span class="micro-label">ХОЛБОГДСОН ТӨХӨӨРӨМЖҮҮД</span><h2>Хэсэг тус бүрийн хэмжилт</h2></div><small>Дууны түвшин 1–5</small></div><div id="sd-devices" class="sd-device-list"></div></section>
+      <details id="sd-camera-previews" class="sd-paper sd-camera-previews" hidden><summary>Камеруудаас ирсэн дүрс ба танигдсан хүмүүс</summary><div id="sd-previews" class="sd-previews"></div></details>
+      <details class="sd-paper sd-guide"><summary>Багшид үзүүлэх дараалал</summary><ol><li>Компьютер дээр өрөө үүсгэж, хүн таних серверийг эхлүүлнэ.</li><li>Хоёр утсыг эсрэг талд байрлуулж, QR уншуулан камер, микрофоноо асаана.</li><li>Эхний 3 секунд чимээгүй байж дууны суурь түвшинг хэмжүүлнэ.</li><li>Камер бүр дээр талбайн ижил 4 буланг ижил дарааллаар заана. Туршилтад нэг камер ашиглаж, нөгөө утсыг зөвхөн микрофон болгож болно.</li><li>Талбайд алхаж байрлалын өөрчлөлтийг харуулна. Дараа нь хоёр талд ээлжээр алга ташиж, тухайн хэсгийн үзэгчдийн хөдөлгөөнийг ажиглана.</li></ol><p>Энэ нь ойролцоо байрлал тооцох туршилт. Хүний нэрийг автоматаар танихгүй; давхцах, халхлагдах үед хүний дугаар солигдож болно. Дууны харьцуулалт нь утас бүрийн суурь түвшинтэй харьцуулсан өсөлт бөгөөд мэргэжлийн dB SPL хэмжилт биш. Түүхий дүрсийг хэдхэн секунд түр дамжуулаад орхино; дуу, бичлэг архивлахгүй.</p></details>
+    </section>
+  </main>
+  <footer class="site-footer"><a class="na-footer-brand" href="./#home">НААДАМ<span>Камер, дууны туршилт</span></a><p>Демо өрөө 2 цагийн дараа хаагдана.<br/>Камер, микрофон зөвхөн өөрөө асаахад ажиллана.</p></footer>
+</div>
+<script type="module" src="./js/sensors.js"></script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 // NAADAM field views — flat SVG drawings of the wrestling field, the race route and the archery target.
 // Each view builds its SVG once and then only moves the dots, so CSS transitions animate every change.
+import {spectatorClothes, spectatorFace, spectatorLook} from './spectators.js';
+import {WrestlingBoutPreview} from './bout-preview.js';
 const NS = 'http://www.w3.org/2000/svg';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const svg = (viewBox, inner, cls) => {
@@ -134,6 +136,7 @@ export class WrestlingField {
 const STADIUM = {x: 480, y: 260};
 const TRAIL_SECONDS = 4;
 const FIGURE_SCALE = .8;
+const POSITION_TRANSITION_MS = 1000;
 
 const FAN_GESTURES = [
   {name: 'clap', arm: 'M-6 4Q-11 8-6 8L-2.4 3.5', hand: [-2.4, 3.5], mouth: 1},
@@ -147,31 +150,30 @@ function stadiumSpectator(index, x, y, shirt) {
   const arms = [1, -1].map(side => `<g transform="scale(${side} 1)">
     <g class="wt-fan-arm"><path d="${arm}"/><circle cx="${hx}" cy="${hy}" r="2.4"/></g>
   </g>`).join('');
-  return `<g class="wt-spectator wt-fan-${name}" data-crowd-min="${2 + index % 4}"
+  return `<g class="wt-spectator wt-fan-${name}${spectatorLook(index).deel ? ' wt-fan-deel' : ''}" data-crowd-min="${2 + index % 4}"
       transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" style="--fan-shirt:${shirt};--fan-skin:${FAN_SKIN[index % FAN_SKIN.length]};--fan-delay:${(index % 7) * -.11}s">
-    <circle class="wt-fan-seat" r="2.3" fill="${shirt}"/>
     <g class="wt-fan-upright">
       <g class="wt-fan-figure"><g class="wt-fan-person">
-        <path class="wt-fan-shirt" d="M-8 11V5a8 6 0 0 1 16 0v6a2 2 0 0 1-2 2H-6a2 2 0 0 1-2-2Z"/>
-        <circle class="wt-fan-head" cy="-6" r="6"/>
-        <path class="wt-fan-hair" d="M-5.7-8a6 6 0 0 1 11.4 0c-2.4 1-4.6.2-5.8-1.6C-1-8-3-7.5-5.7-8Z"/>
-        <path class="wt-fan-eyes" d="M-2.2-6.3h.1m4.2 0h.1"/>
-        <ellipse class="wt-fan-mouth" cy="-3.1" rx="1.8" ry="${mouth}"/>
+        ${spectatorClothes(index)}
         ${arms}
+        ${spectatorFace(index, mouth)}
       </g></g>
     </g>
   </g>`;
 }
 
-function stadiumField() {
-  const seatColors = ['#d7b07d', '#bd6c64', '#e0d4b4', '#749ea5', '#7f9290'];
-  const seatsPerRow = 184;
+function stadiumField(id) {
+  const seatColors = ['#b27c52', '#a44b42', '#d3bb91', '#557e90', '#719087', '#7b627f', '#c6c9b7'];
+  const seatsPerRow = 144;
   const fanSeats = new Map(Array.from({length: 24}, (_, i) => [Math.floor((i + .5) * seatsPerRow / 24), i]));
   const spectators = [];
+  const symbols = Array.from({length: 12}, (_, i) => `<g id="${id}-fan-${i}">
+    ${spectatorClothes(i)}<path d="M-7 3-8 8-4 9M7 3 8 8 4 9" fill="none" stroke="var(--fan-shirt)" stroke-width="3.5" stroke-linecap="round"/>
+    ${spectatorFace(i, .6)}</g>`).join('');
   const seats = Array.from({length: 4}, (_, row) => {
     const rx = 419 + row * 8, ry = 218 + row * 8;
     const dots = Array.from({length: seatsPerRow}, (_, i) => {
-      if (i % 23 === 0) return '';
+      if (i % 18 < 2) return '';
       const angle = (i + row % 2 / 2) / seatsPerRow * Math.PI * 2;
       const x = STADIUM.x + rx * Math.cos(angle), y = STADIUM.y + ry * Math.sin(angle);
       const color = seatColors[(i + row * 3) % seatColors.length];
@@ -180,18 +182,38 @@ function stadiumField() {
         spectators.push(stadiumSpectator(fan, x, y, color));
         return '';
       }
-      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i % 3 ? 1.8 : 2.3}" fill="${color}"/>`;
+      return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" style="--fan-shirt:${color};--fan-skin:${FAN_SKIN[(i + row) % FAN_SKIN.length]}"><g class="wt-fan-upright"><use href="#${id}-fan-${(i + row * 5) % 12}" transform="scale(.24)"/></g></g>`;
     }).join('');
-    return `<ellipse cx="480" cy="260" rx="${rx}" ry="${ry}" fill="none" stroke="#788581" opacity=".3"/>${dots}`;
+    return `<ellipse cx="480" cy="260" rx="${rx}" ry="${ry}" fill="none" stroke="#a4b6ac" stroke-opacity=".19" stroke-width="1.5"/>${dots}`;
+  }).join('');
+  const aisles = Array.from({length: 8}, (_, i) => {
+    const angle = (i * 18 + .5) / seatsPerRow * Math.PI * 2;
+    const point = (rx, ry) => [480 + Math.cos(angle) * rx, 260 + Math.sin(angle) * ry];
+    const [x, y] = point(414, 214), [ex, ey] = point(450, 242);
+    const steps = Array.from({length: 6}, (_, j) => {
+      const [sx, sy] = point(417 + j * 6, 216 + j * 5);
+      return `<path d="M${sx - Math.sin(angle) * 3} ${sy + Math.cos(angle) * 3}l${Math.sin(angle) * 6} ${-Math.cos(angle) * 6}"/>`;
+    }).join('');
+    return `<path d="M${x} ${y}L${ex} ${ey}" stroke="#a6ab91" stroke-width="8" stroke-opacity=".3"/><g stroke="#d6ccb0" stroke-opacity=".42" stroke-width=".9">${steps}</g>`;
+  }).join('');
+  const rail = Array.from({length: 60}, (_, i) => {
+    const a = i / 60 * Math.PI * 2;
+    return `<path d="M${480 + Math.cos(a) * 411} ${260 + Math.sin(a) * 212}l0 -4"/>`;
   }).join('');
 
   return `<g class="wt-bowl" aria-hidden="true">
-      <ellipse cx="480" cy="267" rx="459" ry="247" fill="#071a1c" opacity=".85"/>
-      <ellipse cx="480" cy="260" rx="455" ry="247" fill="#243e37" stroke="#879075" stroke-width="2"/>
-      <ellipse cx="480" cy="260" rx="451" ry="244" fill="#334b4a"/>
+      <defs>${symbols}</defs>
+      <ellipse cx="480" cy="269" rx="461" ry="247" fill="#071a1c" opacity=".6"/>
+      <ellipse cx="480" cy="263" rx="457" ry="247" fill="#8d927c" stroke="#c4c2a0" stroke-width="1.5"/>
+      <ellipse cx="480" cy="260" rx="453" ry="244" fill="#18323e" stroke="#526b70" stroke-width="2"/>
+      <ellipse cx="480" cy="260" rx="447" ry="239" fill="none" stroke="#81918a" stroke-width=".8"/>
+      ${aisles}
       ${seats}
-      <ellipse cx="480" cy="260" rx="410" ry="211" fill="#886b4c"/>
-      <ellipse cx="480" cy="260" rx="400" ry="201" fill="#4d8354" stroke="#d3d8a6" stroke-width="2"/>
+      <ellipse cx="480" cy="260" rx="412" ry="213" fill="#b08b61" stroke="#dbcfaa" stroke-width="1.2"/>
+      <ellipse cx="480" cy="260" rx="408" ry="209" fill="none" stroke="#6f5140" stroke-width="1.5"/>
+      <ellipse cx="480" cy="260" rx="404" ry="205" fill="none" stroke="#dec29a" stroke-width=".9"/>
+      <ellipse cx="480" cy="260" rx="400" ry="201" fill="#4d8354" stroke="#d3d8a6" stroke-width="1.5"/>
+      <g stroke="#e4d6b0" stroke-width=".8" stroke-opacity=".6">${rail}</g>
       <g fill="none" stroke="#e4edc7" stroke-opacity=".55">
         <ellipse cx="480" cy="260" rx="376" ry="177" stroke-dasharray="4 7"/>
         <circle cx="480" cy="260" r="77"/>
@@ -199,14 +221,22 @@ function stadiumField() {
       </g>
       <path d="M480 233 507 260 480 287 453 260Z M480 247 493 260 480 273 467 260Z" fill="none" stroke="#f7e3ae" stroke-opacity=".44"/>
       ${ger(145, 177, .58)}${ger(815, 177, .58)}${ger(145, 358, .58)}${ger(815, 358, .58)}
-      <path d="M406 76q74-22 148 0l-8 13q-66-17-132 0Z" fill="#2e3739" stroke="#d9bb80" stroke-opacity=".7"/>
-      ${Array.from({length: 9}, (_, i) => `<circle cx="${440 + i * 10}" cy="${82 + Math.abs(i - 4) * .5}" r="2.7" fill="#fff5df"/>`).join('')}
+      <g class="wt-tribune">
+        <path d="M402 72q78-28 156 0l-7 19q-71-20-142 0Z" fill="#203e4d" stroke="#d3b479" stroke-width="1.3"/>
+        <path d="M408 76q72-23 144 0" fill="none" stroke="#a64e3f" stroke-width="5"/>
+        <path d="M418 77l5-5 5 5-5 5Zm22-4 5-5 5 5-5 5Zm35-2 5-5 5 5-5 5Zm35 2 5-5 5 5-5 5Zm22 4 5-5 5 5-5 5Z" fill="none" stroke="#ddbd7e" stroke-width=".85"/>
+        ${Array.from({length: 9}, (_, i) => {
+          const x = 440 + i * 10, y = 89 + Math.abs(i - 4) * .7;
+          return `<path d="M${x} ${y}v-19" stroke="#ebdfbc" stroke-width="1"/><path d="M${x - 2.5} ${y - 15}q2.5-6 5 0l1 9q-3.5 4-7 0Z" fill="#fff8df"/><path d="M${x - 2} ${y - 20}h4l-2-4Z" fill="#d9ad63"/>`;
+        }).join('')}
+      </g>
       <g class="wt-crowd-effects" aria-hidden="true">${spectators.join('')}</g>
     </g>`;
 }
 
 export class WrestlingTrackingField {
   constructor(host, boutCount, onPick) {
+    const id = 'wt' + (++uid);
     const bouts = Array.from({length: boutCount}, (_, index) => {
       const markers = [0, 1].map(side => `
         <g class="wt-marker" data-side="${side}" role="button" tabindex="0" aria-expanded="false" aria-controls="wt-pair-panel">
@@ -226,19 +256,21 @@ export class WrestlingTrackingField {
           <text class="wt-name" lengthAdjust="spacingAndGlyphs" aria-hidden="true"></text>
         </g>`).join('');
       return `<g class="wt-bout" data-bout="${index}">
+        <path class="wt-pair-hit" aria-hidden="true"/>
         <g class="wt-trails" aria-hidden="true"><polyline/><polyline/></g>
         <path class="wt-link" aria-hidden="true"/>
         <g class="wt-bolt" aria-hidden="true"><path class="wt-bolt-halo"/><path class="wt-bolt-core"/><path class="wt-bolt-fork"/></g>
         ${markers}
       </g>`;
     }).join('');
-    this.svg = svg('0 0 960 520', `${stadiumField()}
+    this.svg = svg('0 0 960 520', `${stadiumField(id)}
       <g class="wt-bouts" style="display:none">${bouts}</g>
       <g class="wt-chant" aria-hidden="true" hidden>
         <path/>
         <text y="19" lengthAdjust="spacingAndGlyphs"></text>
       </g>`, 'wrestling-tracking');
     this.svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    this.svg.style.setProperty('--wt-move-duration', POSITION_TRANSITION_MS + 'ms');
     this.bowl = this.svg.querySelector('.wt-bowl');
     this.crowdCues = [...this.bowl.querySelectorAll('[data-crowd-min]')];
     this.uprightFans = this.bowl.querySelectorAll('.wt-fan-upright');
@@ -257,18 +289,42 @@ export class WrestlingTrackingField {
       athletes: root.querySelectorAll('.wt-athlete'),
       trails: root.querySelectorAll('.wt-trails polyline'),
       link: root.querySelector('.wt-link'),
+      hit: root.querySelector('.wt-pair-hit'),
       bolt: root.querySelectorAll('.wt-bolt path'),
     }));
     this.history = [];
+    this.preview = new WrestlingBoutPreview(this, (slot, side) => onPick(slot, this.bouts[slot].dots[side]), id + '-preview');
     const pick = event => {
-      const marker = event.target.closest('.wt-marker');
-      if (!marker) return;
+      const bout = event.target.closest('.wt-bout');
+      if (!bout) return;
+      const slot = Number(bout.dataset.bout);
+      const marker = event.target.closest('.wt-marker') ?? this.bouts[slot].dots[0];
       event.preventDefault();
-      onPick(Number(marker.closest('.wt-bout').dataset.bout), marker);
+      this.preview.open(slot, {pin: true, trigger: marker});
     };
     this.svg.addEventListener('click', pick);
+    // Touch focus otherwise opens the hover card before the synthetic click,
+    // putting the card under the finger and stealing that first tap.
+    this.svg.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'touch' && event.target.closest('.wt-bout')) event.preventDefault();
+    });
     this.svg.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') pick(event);
+      if (event.key === 'Tab' && !event.shiftKey && this.preview.pinned && !this.preview.element.hidden) {
+        event.preventDefault(); this.preview.element.querySelector('.wt-duel-pin').focus({preventScroll: true});
+      }
+    });
+    this.bouts.forEach((view, slot) => {
+      view.root.addEventListener('pointerenter', event => {
+        if (event.pointerType !== 'touch' && matchMedia('(hover: hover)').matches) this.preview.hover(slot, event.target.closest('.wt-marker') ?? view.dots[0]);
+      });
+      view.root.addEventListener('pointerleave', () => this.preview.scheduleClose());
+      view.root.addEventListener('focusin', event => {
+        if (!this.preview.pinned) this.preview.open(slot, {trigger: event.target.closest('.wt-marker') ?? view.dots[0]});
+      });
+      view.root.addEventListener('focusout', event => {
+        if (!view.root.contains(event.relatedTarget) && !this.preview.element?.contains(event.relatedTarget)) this.preview.scheduleClose();
+      });
     });
     host.replaceChildren(this.svg);
     const resize = ({width, height}) => {
@@ -281,12 +337,22 @@ export class WrestlingTrackingField {
         this.bowl.setAttribute('transform', portrait ? 'rotate(90 480 260)' : '');
         this.uprightFans.forEach(fan => fan.setAttribute('transform', portrait ? 'rotate(-90)' : ''));
         this.layoutChant();
-        if (this.positions) this.fitNames();
+        if (this.positions) {
+          this.fitNames();
+          cancelAnimationFrame(this.animation);
+          this.snapMarkers(this.bouts);
+          this.draw(this.target ?? this.positions);
+          this.finishSnap(this.bouts);
+        }
       }
-      if (this.positions) this.draw(this.positions);
     };
-    if ('ResizeObserver' in window) new ResizeObserver(([entry]) => resize(entry.contentRect)).observe(host);
-    else window.addEventListener('resize', () => resize(host.getBoundingClientRect()));
+    if ('ResizeObserver' in window) {
+      this.resizeObserver = new ResizeObserver(([entry]) => resize(entry.contentRect));
+      this.resizeObserver.observe(host);
+    } else {
+      this.onResize = () => resize(host.getBoundingClientRect());
+      window.addEventListener('resize', this.onResize);
+    }
   }
 
   setCrowdLevel(level) {
@@ -338,8 +404,9 @@ export class WrestlingTrackingField {
       const pair = bouts[i];
       view.root.style.display = pair ? '' : 'none';
       const identity = pair?.map(wrestler => wrestler.id).join(',') ?? '';
-      if (view.identity !== identity) this.rosterChanged = true;
+      if (view.identity !== identity) view.rosterChanged = true;
       view.identity = identity;
+      view.profiles = pair;
       if (!pair) return;
       const {dots, labels, trails} = view;
       dots.forEach((dot, side) => {
@@ -349,13 +416,26 @@ export class WrestlingTrackingField {
         dot.setAttribute('aria-label', label);
         dot.querySelector('title').textContent = label;
         dot.style.setProperty('--wt-rank', rank.color);
-        dot.querySelector('.wt-figure').setAttribute('transform', `scale(${FIGURE_SCALE * rank.scale})`);
+        const figure = dot.querySelector('.wt-figure');
+        figure.removeAttribute('transform');
+        figure.style.transform = `scale(${FIGURE_SCALE * rank.scale * (i === this.previewSlot ? 1.2 : 1)})`;
         dot.querySelector('.wt-rank-symbol').textContent = rank.symbol;
         trails[side].style.setProperty('--wt-rank', rank.color);
         labels[side].textContent = shortName;
       });
     });
     this.fitNames();
+  }
+
+  highlightBout(slot) {
+    this.previewSlot = slot;
+    this.bouts.forEach((view, index) => {
+      view.root.classList.toggle('wt-previewed', index === slot);
+      view.dots.forEach((dot, side) => {
+        const rank = view.profiles?.[side]?.rank;
+        if (rank) dot.querySelector('.wt-figure').style.transform = `scale(${FIGURE_SCALE * rank.scale * (index === slot ? 1.2 : 1)})`;
+      });
+    });
   }
 
   fitNames() {
@@ -381,7 +461,7 @@ export class WrestlingTrackingField {
   select(index) {
     this.bouts.forEach(({root, dots}, i) => {
       root.classList.toggle('wt-selected', i === index);
-      dots.forEach(dot => dot.setAttribute('aria-expanded', String(i === index)));
+      dots.forEach(dot => dot.setAttribute('aria-expanded', String(i === index || i === this.previewSlot)));
     });
   }
 
@@ -390,7 +470,18 @@ export class WrestlingTrackingField {
     return this.portrait ? [STADIUM.x - dy, STADIUM.y + dx] : [STADIUM.x + dx, STADIUM.y + dy];
   }
 
-  draw(positions) {
+  snapMarkers(views) {
+    views.forEach(view => view.root.classList.add('wt-snap'));
+  }
+
+  finishSnap(views) {
+    if (!views.length) return;
+    // Commit the new entrants' initial positions before enabling their next transition.
+    this.svg.getBoundingClientRect();
+    views.forEach(view => view.root.classList.remove('wt-snap'));
+  }
+
+  draw(positions, moveMarkers = true) {
     this.positions = positions;
     const points = positions.map(point => point ? this.project(point) : null);
     const history = this.history.map(frame => frame.map(point => point ? this.project(point) : null));
@@ -401,9 +492,10 @@ export class WrestlingTrackingField {
       const [[x, y], [endX, endY]] = pair;
       this.layoutNames(bout, (x + endX) / 2);
       bout.link.setAttribute('d', `M${x} ${y}L${endX} ${endY}`);
+      bout.hit.setAttribute('d', `M${x} ${y}L${endX} ${endY}`);
       const heading = Math.atan2(endY - y, endX - x) * 180 / Math.PI;
       pair.forEach(([px, py], side) => {
-        move(bout.dots[side], px, py);
+        if (moveMarkers) move(bout.dots[side], px, py);
         const fallen = bout.dots[side].classList.contains('wt-fallen');
         bout.athletes[side].setAttribute('transform', `rotate(${heading + 180 * side + (fallen ? 90 : 0)}) scale(.78)`);
         const path = history.filter(frame => frame[offset + side]).map(frame => frame[offset + side].join(','));
@@ -428,12 +520,16 @@ export class WrestlingTrackingField {
 
   update(bouts, animate = false) {
     cancelAnimationFrame(this.animation);
+    this.currentBouts = bouts;
+    this.preview.update();
     const positions = bouts.flatMap(bout => bout?.wrestlers ?? [null, null]);
+    const changed = this.bouts.filter(view => view.rosterChanged);
     this.bouts.forEach((view, i) => {
       view.root.style.display = bouts[i] ? '' : 'none';
       view.root.dataset.phase = bouts[i]?.phase ?? '';
       view.contact = bouts[i]?.phase === 'grapple';
       view.root.classList.toggle('wt-contact', view.contact);
+      view.root.classList.toggle('wt-arriving', Boolean(bouts[i] && view.rosterChanged));
       view.dots.forEach((dot, side) => {
         dot.classList.toggle('wt-winner', bouts[i]?.wrestlers[side].state === 'winner');
         dot.classList.toggle('wt-fallen', bouts[i]?.wrestlers[side].state === 'fallen');
@@ -443,26 +539,52 @@ export class WrestlingTrackingField {
       this.boutLayer.style.display = '';
       this.fitNames();
     }
-    if (this.rosterChanged) animate = false;
-    this.rosterChanged = false;
     if (animate && this.target) this.history = [...this.history, this.target].slice(-TRAIL_SECONDS);
     else this.history = [];
+    const from = this.positions?.slice() ?? positions.slice();
+    // Replacing one pair must never cancel the other 15 pairs' movement. Remove
+    // just that slot's previous identities from both the transition and its trail.
+    this.bouts.forEach((view, index) => {
+      if (!view.rosterChanged) return;
+      for (const offset of [index * 2, index * 2 + 1]) {
+        from[offset] = positions[offset];
+        this.history.forEach(frame => { frame[offset] = null; });
+      }
+      view.rosterChanged = false;
+    });
     this.target = positions;
     if (!animate || !this.positions || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.snapMarkers(this.bouts);
       this.draw(positions);
+      this.finishSnap(this.bouts);
       return;
     }
 
-    const from = this.positions, started = performance.now();
+    this.snapMarkers(changed);
+    // CSS transitions move markers once per incoming frame. The connection and
+    // lightning follow the same interpolation, instead of jumping to the new ends.
+    positions.forEach((point, i) => {
+      if (point) move(this.bouts[Math.floor(i / 2)].dots[i % 2], ...this.project(point));
+    });
+    this.finishSnap(changed);
+    const started = performance.now();
+    this.draw(from, false);
     const step = now => {
-      const fraction = Math.min(1, (now - started) / 650);
+      const fraction = Math.min(1, (now - started) / POSITION_TRANSITION_MS);
       this.draw(from.map((point, i) => !positions[i] ? null : !point ? positions[i] : ({
         x: point.x + (positions[i].x - point.x) * fraction,
         y: point.y + (positions[i].y - point.y) * fraction,
-      })));
+      })), false);
       if (fraction < 1) this.animation = requestAnimationFrame(step);
     };
     this.animation = requestAnimationFrame(step);
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.animation); clearTimeout(this.chantTimer);
+    this.resizeObserver?.disconnect();
+    if (this.onResize) window.removeEventListener('resize', this.onResize);
+    this.preview.destroy(); this.svg.remove();
   }
 }
 

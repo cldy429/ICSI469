@@ -91,7 +91,7 @@ export class WrestlingTracker {
     else { this.stop(); this.closePanel(); this.renderCrowd(null); }
   }
 
-  stop() { this.stream?.close(); this.stream = null; }
+  stop() { this.stream?.close(); this.stream = null; this.field.preview.close(); }
   status(message, retry = false) {
     this.dataStatus.hidden = !message;
     this.dataStatus.querySelector('span').textContent = message;

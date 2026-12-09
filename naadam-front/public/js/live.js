@@ -462,6 +462,7 @@ function setLiveTab(tab) {
   window.naadamApp?.archery?.sync(!$('#splash') && (window.naadamApp.page === 'archery' || window.naadamApp.page === 'live' && tab === 'archery'));
   $$('#live-root [data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   const host = $('#lv-live-field'); if (!host) return;
+  liveField?.destroy?.();
   if (tab === 'wrestling') liveField = new WrestlingTrackingField(host, 16, (slot, marker) => {
     const bout = wrestlingTracker.slotBouts[slot];
     if (bout) openProfile(bout.wrestlers[Number(marker.dataset.side)].id);
@@ -608,7 +609,8 @@ const wrestlingTracker = new WrestlingTracker($('#wrestling-tracker'), {
     const rank = WRESTLING_RANKS[wrestler.rank];
     const name = legendName(wrestler);
     const title = wrestler.title[lang()];
-    return {id: i, name, shortName: name.slice(name.indexOf(' ') + 1), title, rank, hasProfile: true};
+    return {id: i, name, shortName: name.slice(name.indexOf(' ') + 1), title, rank, hasProfile: true,
+      home: wrestler.home?.[lang()], born: wrestler.born, wins: wrestler.wins};
   },
   ranks: () => Object.values(WRESTLING_RANKS).map(rank => ({...rank, label: rank[lang()]})),
   onPick: openProfile,

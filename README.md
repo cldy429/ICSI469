@@ -47,6 +47,64 @@ Wrestler, horse and archer profiles persist in the Cloudflare D1 database **`naa
 
 Comments are available in a collapsible home section and on the Live page. Both show all recent comments by default, offer an explicit topic filter and keep the topic badge on each entry. Successful submissions appear immediately and stay visible if an older refresh response arrives afterward.
 
+## Real phone camera and microphone demo
+
+Open **`/sensors.html`** from the **Камер, дуу** menu. This separate page uses real phone measurements; it does not reuse the three sports' simulated streams. People need no colored markers. Detection finds people, rather than identifying names or faces.
+
+For a classroom demonstration:
+
+1. Open the page on a computer and press **Demo өрөө үүсгэх**. Keep this owner tab open; its two QR codes connect phones to opposite sides of the same room.
+2. From the project root, start the person detector with the command shown in the room. For the deployed site, use:
+
+   ```bash
+   npm run vision -- --base https://naadam.website --room ROOMCODE
+   ```
+
+   Replace `ROOMCODE` with the six-character code. When Terminal asks for **Demo server key**, copy **Серверийн түлхүүр хуулах** from the owner page, paste it and press Enter. Input is hidden. Python 3.10+ is required; the command creates a private virtual environment and downloads the dependencies and YOLO11n model on its first run. The laptop must remain on and connected. For local testing, use `--base http://localhost:8787` instead.
+3. Scan one QR code with each phone, choose rear/front camera and microphone, then press **Камер, микрофон асаах**. The page requests permission only after that button is pressed. Keep both phone screens open and unlocked. A physical phone must open the HTTPS site; a laptop's plain HTTP LAN address does not grant camera/microphone access.
+4. Stay quiet for the first three seconds so each phone measures its own noise floor. Place the phones still, looking down at the same rectangular floor area. On **each camera**, select the **same physical four corners, in the same numbered order** as the stadium diagram. The opposite camera can see corner 1 at a different image position. This calibration maps a person's feet from the image onto the floor. **Кадрыг бүхэлд нь талбай гэж авах** is a quick single-camera test; it does not align opposite cameras automatically. Recalibrate after moving/rotating a phone.
+5. Walk through the area and clap near alternating phones. Anonymous person markers move on the field. Eight sectors show server-measured levels 1–5; loud sectors' spectators clap and cheer, and the dominant side is highlighted. The owner can expand the camera previews to see actual received images and detection boxes. **Demo дуусгах** stops the room and all connected captures. The room otherwise expires after two hours.
+
+For an easier first presentation, use one phone's camera and microphone and the second phone's microphone only. A room supports up to eight devices, with each assigned to one of eight sectors. **Үзэх холбоос хуулах** creates a read-only audience link; the phone link allows sending measurements. Treat the owner key and phone links as temporary passwords.
+
+The data path is:
+
+```text
+Phone JPEG frames (1/second) → naadam-api / SensorRoom
+                                  ↓ latest frame, protected by owner key
+                             laptop YOLO11n → person bounding boxes
+                                  ↓
+                     SensorRoom → floor projection + camera fusion + tracking
+                                  ↓ authenticated SSE
+                             /sensors.html stadium
+
+Phone raw PCM (8 kHz, signed 16-bit, 0.5-second chunks)
+    → SensorRoom → DC-removed RMS / dBFS → per-phone noise-floor comparison
+    → eight sector levels and dominant side → the same SSE stream
+```
+
+The frontend does not infer people or calculate its own sound level. The Python companion performs person detection; Cloudflare performs projection, camera fusion, short-lived geometric tracking, audio calculations and streaming. No paid AI service or camera identification markers are required. Position updates sample frames, rather than transport a full-rate video call. Approximate tracking can swap anonymous IDs when people cross or obscure each other; it is not stadium-grade tracking. Independent phone microphones are not calibrated sound-pressure meters: the comparison uses increases above their individual baselines, not absolute dB SPL. At least two live microphone sectors and a meaningful difference are required to call one side louder. Disconnected cameras/microphones expire from the display.
+
+Only the latest JPEG per device is held temporarily in Durable Object memory and removed within eight seconds. Raw audio is processed and discarded; images/audio are not archived in D1, disk or object storage. Room capabilities and camera calibration persist for reconnection. Device captures stop when the phone page is hidden or leaves; restart explicitly after returning. No media capture starts on page load.
+
+Sensor endpoints use `Authorization: Bearer <room capability>` (URLs carry capabilities in fragments, not query strings):
+
+| Endpoint | Purpose / access |
+| --- | --- |
+| `POST /api/sensors/rooms` | Create a two-hour room and owner/publisher/viewer capabilities |
+| `GET /api/sensors/:code/state`, `GET .../events` | Current state / SSE; any valid room capability |
+| `POST .../devices`, `DELETE .../devices/:id` | Register/remove a camera or microphone; publisher or owner |
+| `POST .../devices/:id/config` | Four corners, sector or audio recalibration; publisher or owner |
+| `PUT .../devices/:id/frame?seq=1&w=480&h=640` | Bounded JPEG upload; publisher or owner |
+| `PUT .../devices/:id/audio?seq=1&calibrate=1` | Raw little-endian PCM; publisher or owner |
+| `GET .../vision/jobs`, `GET .../devices/:id/frame?id=...` | Latest frame metadata/image; owner only |
+| `POST .../vision/heartbeat`, `POST .../vision/results` | Companion status and detections; owner only |
+| `DELETE /api/sensors/:code` | End room and stop publishers; owner only |
+
+`naadam-api/src/sensor-analysis.js` contains the pure audio/geometry/tracking functions; `sensor-room.js` owns the live room and protected media transport. `naadam-vision/worker.py` runs YOLO; `scripts/vision.mjs` sets it up. `naadam-front/public/sensors.html`, `js/sensors.js`, `js/pcm-worklet.js` and `css/sensors.css` implement the separate UI and phone capture. QR generation stays on the device, with the MIT-licensed `qrcode-generator` dependency copied by the build script.
+
+Deploy the API first, then the frontend; the API's **v5** migration creates the new `SensorRoom` Durable Object binding. This feature does not change the existing D1 registries. The Python companion runs on a laptop; pushing the Workers does not start YOLO in Cloudflare.
+
 ## Wrestler database and preparation
 
 The `wrestlers` SQL table contains exactly 512 registrations with stable numeric IDs (`0`–`511`). The original nine champion profiles and seven fictional stadium participants keep their IDs. Another 496 fictional wrestlers provide a mixture of state, aimag and sum titles. Fictional profiles are marked `isDemo: true` and labelled as demo wrestlers in the profile drawer. The existing champion facts are carried over from the project; this roster is a teaching dataset across different eras, not an official tournament entry list.
@@ -74,7 +132,7 @@ For local inspection, open the D1 binding in Local Explorer while the dev server
 
 The frontend no longer stores profiles in `data.js`. On startup it fetches nine small summaries for the home page. When a wrestling field becomes active, it prepares up to 32 participants' full profiles in a batch before showing their markers. If the stream introduces a new participant ID, that participant is prepared before its marker changes. Requests for the same ID share in-flight work; full profiles stay in memory for five minutes, and cached clicks open immediately without another API request. Portraits are warmed in the background. Failed preparation offers a retry without displaying incomplete participants. If preparation is slow, intermediate frames are discarded so the browser resumes with the newest positions.
 
-The profile drawer works for fictional wrestlers too. Clicking a stadium marker opens the prepared profile and retains the compact bout panel. The main stadium and the Live wrestling tab display the same tournament, participants and outcomes.
+The profile drawer works for fictional wrestlers too. Hovering either wrestler or the line between a pair opens a magnified live bout with a profile on each side. Clicking/tapping the pair pins this view; **Дэлгэрэнгүй** on either card opens that wrestler's prepared full profile and retains the compact bout panel. The main stadium and the Live wrestling tab display the same tournament, participants and outcomes.
 
 ## 512-wrestler simulation
 
@@ -89,6 +147,10 @@ Open `/#wrestling` for normal speed or `/?speed=10#wrestling` for a quick demons
 `src/wrestling-demo.js` is a deterministic scheduler and position generator, not a list of repeated frames. `WrestlingArena` stores a run ID, random seed, speed and start time in Durable Object storage. It reconstructs the same schedule from that seed after eviction or restart. Elapsed wall time drives the state even with no viewers connected; reloading or reconnecting joins the current state without rerolling results. The backend sends snapshots every real second while viewers are connected, with gentle movement, bout IDs, wrestler IDs, winner/fallen states, round counts, recent results and crowd levels. Future winners are never exposed in the stream.
 
 The frontend renders those snapshots and does not calculate independent outcomes or replay a local fallback. A broken connection reconnects through EventSource to the same server clock. A compact HUD shows the round, active bouts, remaining wrestlers and progress; below the stadium are nine round buttons and clickable recent results. Selecting a round shows its latest 64 results; the results API can page through the rest.
+
+Wrestler markers transition over the full one-second update interval; their pair connections and lightning move with them. A new pair resets only its own slot's positions and trail, so it cannot interrupt other active bouts. The stadium and Live view share a tiered crowd with a mixture of everyday clothing, deels and traditional hats. Spectators remain visible when quiet and animate as crowd levels rise. The phone demo shares the same clothing illustrations and one-second marker transitions. Reduced-motion settings disable these transitions.
+
+The bout close-up uses the received `approach`, `grapple`, `separate` and `finished` phases to illustrate full-body wrestlers moving apart, approaching, taking/releasing grips, winning and falling. It combines phase-specific poses with the current field distance; it is a schematic illustration rather than a reconstruction of a specific real technique. Names, titles, hometowns, birth years and title counts use the already prepared D1 profiles. The preview stays current through SSE without requesting profiles again. It closes if that slot's bout or participants change. Hover/focus previews can be pinned, touched, closed with Escape, or followed to a full profile. Keyboard users can press Enter/Space to pin and Tab to enter the preview controls. Switching Live sport tabs destroys the old field, preview and listeners.
 
 ## 100-horse registry and race map
 
@@ -182,7 +244,7 @@ npm run deploy:front
 
 The backend's `predeploy` script applies pending D1 migrations remotely before deploying. The repository is configured for the existing `naadam-db` database in this project's Cloudflare account. When deploying to another account, create its own database with `npx wrangler d1 create naadam-db` from `naadam-api` and replace `d1_databases[0].database_id` with the returned ID. Database IDs are configuration identifiers, not secrets.
 
-The backend configuration preserves `NaadamRoom` through migration `v1`, adds `WrestlingArena` through `v2`, `RacingArena` through `v3` and `ArcheryArena` through `v4`. Wrangler applies the Durable Object migrations during deployment; existing comments and subscriptions remain in their original class. The backend's `npm run deploy` applies pending D1 migrations, including the horse and archer tables, before publishing the Worker. The frontend's `API` binding points to the Worker named `naadam-api`. Both Workers must belong to the same Cloudflare account. If you change the backend name, update the frontend's `services[0].service` value too.
+The backend configuration preserves `NaadamRoom` through migration `v1`, adds `WrestlingArena` through `v2`, `RacingArena` through `v3`, `ArcheryArena` through `v4` and `SensorRoom` through `v5`. Wrangler applies the Durable Object migrations during deployment; existing comments and subscriptions remain in their original class. The backend's `npm run deploy` applies pending D1 migrations, including the horse and archer tables, before publishing the Worker. The frontend's `API` binding points to the Worker named `naadam-api`. Both Workers must belong to the same Cloudflare account. If you change the backend name, update the frontend's `services[0].service` value too.
 
 Open the **naadam-front** deployment URL. Verify `/api/health`, then open `/#wrestling`. Comment and like requests are processed by the backend through this frontend URL.
 
@@ -192,7 +254,7 @@ For Git-based deployment, commit and push the prepared code from the repository 
 
 ```bash
 git add -u
-git add naadam-api naadam-front
+git add naadam-api naadam-front naadam-vision scripts README.md package.json
 git commit -m "Prepare frontend and API for Cloudflare"
 git push origin main
 ```
@@ -228,7 +290,7 @@ The check commands build the deployment packages locally using `wrangler deploy 
 
 ## Controls
 
-- Navbar: Нүүр, Бөх, Морь, Сур харваа, Шууд. Language and theme switches are on the right; phones use a menu button.
+- Navbar: Нүүр, Бөх, Морь, Сур харваа, Шууд, Камер дуу. Language and theme switches are on the right; phones use a menu button. Камер дуу opens its own real-measurement page.
 - Each sport's field toolbar has a **Томруулах** control. It expands that same field to fill the viewport below the header without recreating its SVG or interrupting the stream. **Багасгах** or **Escape** restores the preview and focus; navigation also closes the expanded view. Preview height is shared across all three sports and adapts to screen size.
 - Wrestling: select 1×, 5× or 10× in the stadium HUD. Bouts and rounds advance automatically on the server. Tap a marker or result name to inspect a profile; the compact pair panel has a close control. After the champion is decided, "Шинэ демо" starts another shared tournament at the selected speed.
 - Racing: pause/resume the local display, select a horse, search by name/bib/people/region, switch between the first ten and all 100, or choose an age-class demo.
@@ -249,7 +311,7 @@ Replace the mock position calculation in `naadam-api/src/racing-demo.js`, coordi
 
 For archery, replace `src/archery-demo.js` with verified shot/score ingestion coordinated by `ArcheryArena`. `/api/archery/state` demonstrates its `schemaVersion: 1` snapshot: stable `runId`, gender, speed, timestamps, round, completed/total arrow counts, 25 profile/score records, ranking, current participant and recent completed shots. Each shot has an increasing `seq`, registered archer ID, round and arrow indices, wind, hit flag, normalized impact coordinates and a sur index (0–29 only for hits). Keep official scoring and storage separate from the current seeded teaching simulation.
 
-The camera detector and video ingestion are **not implemented**. The current simulation stands in for that future server input. Add a backend adapter at `WrestlingArena` to map detected tracks to the registered D1 wrestler IDs, normalize coordinates, calculate bout outcomes and round state, then emit the same complete `schemaVersion: 2` snapshots. Do not send a new randomized tournament from each browser. Persist official outcomes separately when integrating real scoring; the current seed-based generator is only a demo.
+The separate `/sensors.html` demo implements real camera-frame ingestion, person detection through the laptop companion, floor projection and microphone analysis. It does not identify D1 wrestlers or infer bout winners. The wrestling page continues to use its simulation. To connect actual tournament scoring later, add a backend adapter at `WrestlingArena` to map detected tracks to the registered D1 wrestler IDs, normalize coordinates, calculate verified bout outcomes and round state, then emit the same complete `schemaVersion: 2` snapshots. Persist official outcomes separately when integrating real scoring; the current seed-based generator is only a demo.
 
 `/api/wrestling/state` provides a complete example of the protocol. Important fields are `runId`, increasing `sequence`, `generatedAt`, `second`, `round`, `rounds`, `completedBouts`, `remainingWrestlers`, `champion`, `bouts`, `recentResults` and `events`. `bouts` has zero to 16 entries with unique `slot` values from 0 to 15 and no duplicate active wrestler IDs. Each entry has a stable bout ID, phase and two wrestlers. Positions are percentages on the stadium map, with X increasing right and Y increasing down in the landscape view. An individual bout entry looks like:
 

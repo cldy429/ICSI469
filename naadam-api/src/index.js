@@ -7,14 +7,31 @@ import {horseResponse} from './horses.js';
 import {RACE_AGES} from './racing-demo.js';
 import {ArcheryArena} from './archery-arena.js';
 import {archerResponse} from './archers.js';
+import {SensorRoom} from './sensor-room.js';
 
-export {NaadamRoom, WrestlingArena, RacingArena, ArcheryArena};
+export {NaadamRoom, WrestlingArena, RacingArena, ArcheryArena, SensorRoom};
 
 export default {
   async fetch(request, env) {
     const {pathname} = new URL(request.url);
     try {
       if (pathname === '/api/health') return json({ok: true, service: 'naadam-api', demo: true});
+      if (pathname === '/api/sensors/rooms') {
+        if (request.method !== 'POST') return json({error: 'Use POST'}, 405);
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+          const code = [...crypto.getRandomValues(new Uint8Array(6))].map(n => alphabet[n % alphabet.length]).join('');
+          const target = new URL(request.url); target.searchParams.set('code', code);
+          const response = await env.SENSORS.getByName(code).fetch(new Request(target, {method: 'POST'}));
+          if (response.status !== 409) return response;
+        }
+        return json({error: 'Could not create a room'}, 503);
+      }
+      if (pathname.startsWith('/api/sensors/')) {
+        const code = pathname.split('/')[3];
+        if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code ?? '')) return json({error: 'Invalid room code'}, 400);
+        return await env.SENSORS.getByName(code).fetch(request);
+      }
       if (pathname === '/api/archers' || pathname.startsWith('/api/archers/')) return await archerResponse(request, env.DB);
       if (/^\/api\/archery\/(events|state|reset)$/.test(pathname)) {
         const method = pathname.endsWith('/reset') ? 'POST' : 'GET';

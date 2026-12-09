@@ -8,6 +8,7 @@
     "dev": "npm --prefix naadam-front run dev",
     "build": "npm --prefix naadam-front run build",
     "test": "npm --prefix naadam-api test && npm --prefix naadam-front test",
+    "vision": "node scripts/vision.mjs",
     "deploy:api": "npm --prefix naadam-api run deploy",
     "deploy:front": "npm --prefix naadam-front run deploy"
   }

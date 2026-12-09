@@ -28,6 +28,10 @@
       {
         "name": "ARCHERY",
         "class_name": "ArcheryArena"
+      },
+      {
+        "name": "SENSORS",
+        "class_name": "SensorRoom"
       }
     ]
   },
@@ -49,6 +53,10 @@
     {
       "tag": "v4",
       "new_sqlite_classes": ["ArcheryArena"]
+    },
+    {
+      "tag": "v5",
+      "new_sqlite_classes": ["SensorRoom"]
     }
   ],
   "observability": {
