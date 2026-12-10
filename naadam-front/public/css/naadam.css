@@ -1,8 +1,8 @@
-/* Naadam identity: warm paper, copper red, indigo and restrained textile borders. */
+/* Naadam identity: pale translucent blue, soft navy accents and restrained textile borders. */
 :root, html[data-theme="light"] {
-  --na-paper: #f2ecde; --na-surface: #fbf8ef; --na-panel: #f7f1e5; --na-ink: #263e49;
-  --na-muted: #78796b; --na-red: #a04732; --na-red-hover: #823723; --na-blue: #294d60;
-  --na-accent: #a04732; --na-line: #d5c9b1; --na-soft: #e7dfcf;
+  --na-paper: #edf5f8; --na-surface: rgba(248, 252, 254, .88); --na-panel: rgba(225, 239, 246, .82); --na-ink: #2f5063;
+  --na-muted: #66808f; --na-red: #a04732; --na-red-hover: #823723; --na-blue: #5f8fa6;
+  --na-accent: #557f93; --na-line: rgba(112, 158, 181, .32); --na-soft: rgba(205, 225, 235, .72);
   --navy: var(--na-paper); --navy2: var(--na-surface); --cream: var(--na-ink); --white: var(--na-ink);
   --gold: var(--na-accent); --goldLight: var(--na-accent); --red: var(--na-red); --line: var(--na-line); --muted: var(--na-muted);
   --lv-bg: var(--na-paper); --lv-card: var(--na-surface); --lv-card-solid: var(--na-surface);
@@ -18,13 +18,19 @@ html[data-theme="dark"] {
   --lv-bg: var(--na-paper); --lv-card: var(--na-surface); --lv-card-solid: var(--na-surface);
   --lv-border: var(--na-line); --lv-text: var(--na-ink); --lv-muted: var(--na-muted); --lv-accent: var(--na-accent);
 }
-html[data-theme] body { background: var(--na-paper); color: var(--na-ink); }
+html[data-theme="light"] body {
+  background:
+    radial-gradient(circle at 12% 12%, rgba(202, 225, 236, .58), transparent 32rem),
+    radial-gradient(circle at 88% 22%, rgba(220, 236, 244, .72), transparent 28rem),
+    linear-gradient(145deg, #f4f9fb 0%, var(--na-paper) 54%, #e5f0f5 100%);
+  color: var(--na-ink);
+}
 html[data-theme] .app { max-width: none; }
 html[data-theme] .app::before { content: none; }
 ::selection { background: #a0473233; color: inherit; }
 html[data-theme] :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--na-blue); outline-offset: 4px; }
 html[data-theme] .top-line { height: 6px; background: var(--na-red); }
-html[data-theme] .topbar, html[data-theme] .topbar.scrolled { height: 80px; padding: 0 max(4.8vw, 24px); border-bottom: 1px solid var(--na-line); background: var(--na-paper); color: var(--na-ink); backdrop-filter: none; box-shadow: none; }
+html[data-theme="light"] .topbar, html[data-theme="light"] .topbar.scrolled { height: 80px; padding: 0 max(4.8vw, 24px); border-bottom: 1px solid var(--na-line); background: rgba(241, 248, 251, .78); color: var(--na-ink); backdrop-filter: blur(18px); box-shadow: 0 8px 28px rgba(83, 137, 162, .08); }
 html[data-theme] .brand { gap: 12px; }
 html[data-theme] .brand-symbol { width: 40px; height: 40px; color: var(--na-red); }
 html[data-theme] .brand-symbol svg { width: 100%; height: 100%; }
@@ -50,7 +56,7 @@ html[data-theme] .ls-menu li:is(:hover, [aria-selected="true"]) { background: va
 html[data-theme] .ls-badge { border-radius: 2px; background: var(--na-soft); color: var(--na-blue); }
 html[data-theme] .mobile-nav { background: var(--na-surface); border-color: var(--na-line); color: var(--na-ink); }
 html[data-theme] .mobile-nav a { border-color: var(--na-line); font-size: 13px; }
-html[data-theme] .sport-page { padding-inline: max(4.8vw, 24px); background: var(--na-paper); }
+html[data-theme="light"] .sport-page { padding-inline: max(4.8vw, 24px); background: rgba(237, 245, 248, .72); backdrop-filter: blur(4px); }
 html[data-theme] .page-heading { margin-bottom: 28px; }
 html[data-theme] .page-heading h2 { font: 600 clamp(34px, 4vw, 55px)/1.2 var(--serif); letter-spacing: -.04em; }
 html[data-theme] .page-heading p { color: var(--na-muted); font-size: 12px; }
