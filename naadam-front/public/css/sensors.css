@@ -73,6 +73,10 @@
 .sd-device-card.online { border-color: #7d9871; }
 .sd-device-card b { display: block; color: var(--na-blue); font-size: 13px; margin-bottom: 9px; overflow-wrap: anywhere; }
 .sd-device-card p { font-size: 10px; margin: 4px 0; }
+.sd-camera-diagnosis { color: var(--na-accent) !important; }
+.sd-camera-status { padding: 12px 14px; border-left: 2px solid var(--na-accent); background: var(--na-soft); }
+.sd-screen-help { margin-top: 14px; font-size: 11px; color: var(--na-muted); }
+.sd-screen-help summary { cursor: pointer; color: var(--na-blue); }
 .sd-level-bars { display: flex; align-items: end; gap: 4px; height: 23px; margin: 13px 0 9px; }
 .sd-level-bars i { width: 14px; height: calc(5px + var(--i) * 3px); background: var(--na-soft); }
 .sd-level-bars i.on { background: var(--na-accent); }

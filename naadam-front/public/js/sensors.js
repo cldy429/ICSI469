@@ -1,5 +1,7 @@
 import qrcode from '../vendor/qrcode.mjs';
 import {spectatorClothes, spectatorFace} from './spectators.js';
+import {cameraDiagnostic} from './camera-diagnostics.js';
+import {encodeCameraFrame} from './camera-frame.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -89,6 +91,9 @@ function render(packet) {
     alert('Demo өрөө дууссан. Шинэ өрөө үүсгэнэ үү.'); return;
   }
   const live = packet.devices.filter(d => d.online), mics = packet.sectors.reduce((sum, s) => sum + s.microphones, 0);
+  const cameras = live.filter(d => d.camera);
+  const camera = cameras.find(d => d.vision?.detected > 0) ?? cameras[0];
+  const diagnostic = camera ? cameraDiagnostic(camera, packet.vision.online, packet.serverTime) : null;
   $('#sd-people-count').textContent = packet.people.length;
   $('#sd-camera-count').textContent = live.filter(d => d.camera).length;
   $('#sd-mic-count').textContent = mics + ' / 8';
@@ -96,22 +101,27 @@ function render(packet) {
   $('#sd-live-status').classList.toggle('live', live.length > 0);
   $('#sd-dominant').textContent = packet.dominant !== null ? sectors[packet.dominant] + ' талд дуу их байна'
     : packet.compared >= 2 ? 'Хоёр талын дуу ойролцоо' : packet.compared === 1 ? 'Харьцуулах өөр микрофон хүлээж байна' : 'Микрофонуудыг хүлээж байна';
-  $('#sd-field-note').textContent = !live.some(d => d.camera) ? 'Утасны камерыг асаавал хүний байршил гарна.'
-    : !packet.vision.online ? 'Хүн таних серверийг компьютер дээр эхлүүлээрэй.'
-    : !live.some(d => d.camera && d.calibrated) ? 'Утасны камер дээр талбайн ижил 4 буланг зааж байршлыг тохируулаарай.'
-    : 'Хүн ' + packet.people.length + ' · Байрлал нь камерын дүрс ба сонгосон 4 булангаас серверт тооцогдож байна.';
+  $('#sd-field-note').textContent = diagnostic?.detail ?? 'Утасны камерыг асаавал хүний байршил гарна.';
   $('#sd-vision-status').textContent = packet.vision.online ? 'YOLO сервер холбогдсон' : 'Сервер холбогдоогүй';
-  $('#sd-vision-detail').textContent = packet.vision.error || (packet.vision.online ? 'Камераас ирсэн сүүлийн кадруудаас хүнийг таньж байна.' : 'Компьютер дээр хүн таних серверийг эхлүүлнэ.');
+  $('#sd-vision-detail').textContent = packet.vision.error || (!packet.vision.online ? 'Компьютер дээр хүн таних серверийг эхлүүлнэ.'
+    : diagnostic ? diagnostic.label + '. ' + diagnostic.detail : 'Сервер холбогдсон. Камер асаасан утасны кадр хүлээж байна.');
   $('#sd-devices').innerHTML = packet.devices.length ? packet.devices.map(d => {
     const level = d.audio?.level ?? 0;
+    const status = cameraDiagnostic(d, packet.vision.online, packet.serverTime);
     return '<article class="sd-device-card ' + (d.online ? 'online' : '') + '"><b>' + esc(d.name) + '</b><p>' + sectors[d.sector] + ' · ' + (d.online ? 'Холбогдсон' : 'Тасарсан') + '</p><p>' +
-      (d.camera ? 'Камер · ' + (d.calibrated ? 'Талбай заасан' : '4 булан заах хэрэгтэй') : 'Камер унтраалттай') + '</p><div class="sd-level-bars" aria-hidden="true">' +
+      (d.camera ? 'Камер · ' + (d.calibrated ? 'Талбай заасан' : '4 булан заах хэрэгтэй') : 'Камер унтраалттай') + '</p>' +
+      (d.camera ? '<p class="sd-camera-diagnosis" data-camera-state="' + status.state + '">' + esc(status.label) + '</p>' +
+        (d.frameWidth ? '<p>Кадр ' + d.frameWidth + ' × ' + d.frameHeight + ' · ' + (d.vision?.framesProcessed ?? 0) + ' кадр шалгасан</p>' : '') : '') + '<div class="sd-level-bars" aria-hidden="true">' +
       [1, 2, 3, 4, 5].map(i => '<i style="--i:' + i + '" class="' + (d.audio && i <= level ? 'on' : '') + '"></i>').join('') + '</div><span class="sd-level-label">' +
       (d.audio ? level + ' / 5' : 'Дууны хэмжилт алга') + '</span><p>' + (d.audio ? Math.round(d.audio.db) + ' dBFS · Суурь ' + Math.round(d.audio.baseline) : '') +
       '</p><p>' + (d.audio?.clipped ? 'Дуу хэт өндөр байна' : d.audio?.calibrating ? 'Чимээгүй орчныг хэмжиж байна…' : d.audio?.calibrated ? 'Дууны суурь хэмжсэн' : d.mic ? 'Дууны сууриа хэмжүүлээрэй' : 'Микрофон унтраалттай') + '</p></article>';
   }).join('') : '<p class="sd-empty">QR уншуулж эхний утсаа холбоорой.</p>';
   const own = packet.devices.find(d => d.id === state.deviceId);
   if (state.running && own) {
+    const status = cameraDiagnostic(own, packet.vision.online, packet.serverTime);
+    $('#sd-camera-status').hidden = !own.camera;
+    $('#sd-camera-status').dataset.state = status.state;
+    $('#sd-camera-status').textContent = status.label + '. ' + status.detail;
     $('#sd-own-level').textContent = own.audio ? own.audio.level + ' / 5' : '—';
     $('#sd-own-meter').value = own.audio?.level ?? 0;
     if (!state.marking) state.points = own.corners;
@@ -206,10 +216,8 @@ async function sendFrame() {
   const video = $('#sd-video'); if (!video.videoWidth || video.readyState < 2) return;
   state.frameBusy = true;
   try {
-    const scale = Math.min(1, 640 / video.videoWidth, 640 / video.videoHeight);
-    const canvas = state.captureCanvas; canvas.width = Math.round(video.videoWidth * scale); canvas.height = Math.round(video.videoHeight * scale);
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .65));
+    const canvas = state.captureCanvas;
+    const blob = await encodeCameraFrame(video, canvas);
     if (!blob || !state.running) return;
     await api('/devices/' + state.deviceId + '/frame?seq=' + (++state.frameSequence) + '&w=' + canvas.width + '&h=' + canvas.height,
       {method: 'PUT', headers: {'Content-Type': 'image/jpeg'}, body: blob, signal: state.captureAbort.signal});
@@ -281,7 +289,7 @@ async function stopCapture() {
   state.audioNode?.disconnect(); state.audioSource?.disconnect(); state.audioMute?.disconnect();
   if (state.audioNode) state.audioNode.port.onmessage = null;
   await state.audioContext?.close().catch(() => {}); state.audioContext = null;
-  $('#sd-video').srcObject = null; $('#sd-video-box').hidden = true; $('#sd-calibration').hidden = true;
+  $('#sd-video').srcObject = null; $('#sd-video-box').hidden = true; $('#sd-calibration').hidden = true; $('#sd-camera-status').hidden = true;
   $('#sd-video-box').classList.remove('marking'); $('#sd-start').hidden = false; $('#sd-stop').hidden = true;
   for (const field of ['sd-camera-on', 'sd-mic-on', 'sd-facing', 'sd-device-name']) $('#' + field).disabled = false;
   $('#sd-audio-calibrate').disabled = true; captureStatus('Зогссон');

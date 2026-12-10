@@ -95,12 +95,34 @@ describe('authenticated phone demo API', () => {
     expect((await request(root + '/vision/results', room.ownerToken, 'POST', result)).status).toBe(200);
     const snapshot = await (await request(root + '/state', room.viewerToken)).json();
     expect(snapshot.people).toHaveLength(1); expect(snapshot.people[0]).toMatchObject({x: 30, y: 80});
+    expect(snapshot.devices[0].vision).toMatchObject({detected: 1, inside: 1, fresh: true, framesProcessed: 1});
+    expect(snapshot.devices[0].vision.processedAt).toBeGreaterThan(0);
     expect(snapshot.vision.online).toBe(true);
     expect((await request(root + '/vision/results', room.ownerToken, 'POST', result)).status).toBe(409);
     await request(root + '/devices/' + phone.id + '/config', room.publishToken, 'POST', {resetCalibration: true});
     expect((await request(root + '/vision/results', room.ownerToken, 'POST', result)).status).toBe(409);
     const reset = await (await request(root + '/state', room.ownerToken)).json();
     expect(reset.people).toEqual([]); expect(reset.devices[0].calibrated).toBe(false);
+    await request(root, room.ownerToken, 'DELETE');
+  });
+  it('distinguishes a connected detector, an analyzed frame with zero people and a detected person without floor calibration', async () => {
+    const room = await newRoom(), root = '/api/sensors/' + room.code;
+    const ids = [];
+    for (let i = 0; i < 2; i++) ids.push((await (await request(root + '/devices', room.publishToken, 'POST', {name: 'Камер ' + i, sector: i, camera: true, mic: false})).json()).id);
+    await request(root + '/vision/heartbeat', room.ownerToken, 'POST', {model: 'YOLO11n'});
+    const waiting = await (await request(root + '/state', room.viewerToken)).json();
+    expect(waiting.vision.online).toBe(true); expect(waiting.devices.every(d => d.vision === null)).toBe(true);
+    const jpeg = new Uint8Array([255, 216, 1, 2, 255, 217]);
+    for (let i = 0; i < ids.length; i++) {
+      const frame = await (await request(root + '/devices/' + ids[i] + '/frame?seq=1&w=960&h=720', room.publishToken, 'PUT', jpeg, 'image/jpeg')).json();
+      expect((await request(root + '/vision/results', room.ownerToken, 'POST', {deviceId: ids[i], frameId: frame.frameId, detections: i ? boxes : [], inferenceMs: 80})).status).toBe(200);
+    }
+    const snapshot = await (await request(root + '/state', room.viewerToken)).json();
+    expect(snapshot.devices[0].vision).toMatchObject({detected: 0, inside: 0, framesProcessed: 1, fresh: true});
+    expect(snapshot.devices[1].vision).toMatchObject({detected: 1, inside: 0, framesProcessed: 1, fresh: true});
+    expect(snapshot.devices[1].calibrated).toBe(false);
+    expect(snapshot.devices[0]).toMatchObject({frameWidth: 960, frameHeight: 720});
+    expect(snapshot.people).toEqual([]);
     await request(root, room.ownerToken, 'DELETE');
   });
   it('processes two raw microphone streams, changes loud side and ends ingestion when the room closes', async () => {

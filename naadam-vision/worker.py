@@ -20,9 +20,9 @@ os.environ.setdefault("YOLO_AUTOINSTALL", "false")
 os.environ.setdefault("YOLO_VERBOSE", "false")
 
 
-def detect(model, image, device="cpu"):
-    result = model.predict(image, classes=[0], conf=0.35, max_det=32,
-                           imgsz=640, device=device, verbose=False, save=False)[0]
+def detect(model, image, device="cpu", confidence=0.25, image_size=960):
+    result = model.predict(image, classes=[0], conf=confidence, max_det=32,
+                           imgsz=image_size, device=device, verbose=False, save=False)[0]
     boxes = result.boxes
     detections = []
     if boxes is not None:
@@ -39,7 +39,11 @@ def main():
     parser.add_argument("--room", help="Six-character demo room code")
     parser.add_argument("--device", default="cpu", help="YOLO inference device: cpu, mps, or 0 for CUDA")
     parser.add_argument("--image", help="Run one offline person-detection check instead of joining a room")
+    parser.add_argument("--confidence", type=float, default=0.25, help="Person confidence threshold (0.25 to 1)")
+    parser.add_argument("--imgsz", type=int, choices=(640, 960), default=960, help="Inference image size; 960 keeps more detail for people on another screen")
     args = parser.parse_args()
+    if not 0.25 <= args.confidence <= 1:
+        parser.error("--confidence must be between 0.25 and 1")
     if not args.image and not args.room:
         parser.error("--room is required (create a room on /sensors.html first)")
     base = args.base.rstrip("/")
@@ -59,11 +63,12 @@ def main():
     torch.set_num_threads(max(1, min(4, os.cpu_count() or 2)))
     model = YOLO(str(CACHE / "yolo11n.pt"))
     # Warm up before reporting that the detector is ready.
-    model.predict(Image.new("RGB", (640, 480)), classes=[0], imgsz=640,
+    model.predict(Image.new("RGB", (640, 480)), classes=[0], imgsz=args.imgsz,
                   device=args.device, verbose=False, save=False)
     if args.image:
         with Image.open(args.image) as image:
-            print(json.dumps({"model": "YOLO11n", "detections": detect(model, image.convert("RGB"), args.device)}))
+            print(json.dumps({"model": "YOLO11n", "confidence": args.confidence, "imageSize": args.imgsz,
+                              "detections": detect(model, image.convert("RGB"), args.device, args.confidence, args.imgsz)}))
         return
 
     root = base + "/api/sensors/" + args.room.upper()
@@ -90,7 +95,8 @@ def main():
     thread = threading.Thread(target=heartbeat, daemon=True)
     thread.start()
     seen = {}
-    print("Detector ready for room " + args.room.upper() + " at " + base, flush=True)
+    print("Detector ready for room " + args.room.upper() + " at " + base +
+          " (image size " + str(args.imgsz) + ", confidence " + str(args.confidence) + ")", flush=True)
     try:
         while not stopped.is_set():
             try:
@@ -116,14 +122,17 @@ def main():
                         if image.width > 2048 or image.height > 2048:
                             raise ValueError("Unexpected frame dimensions")
                         image.load()
-                        boxes = detect(model, image.convert("RGB"), args.device)
+                        boxes = detect(model, image.convert("RGB"), args.device, args.confidence, args.imgsz)
                     milliseconds = (time.perf_counter() - started) * 1000
                     posted = session.post(root + "/vision/results", json={
                         "deviceId": job["deviceId"], "frameId": job["frameId"],
                         "detections": boxes, "inferenceMs": milliseconds, "model": "YOLO11n",
                     }, timeout=(5, 12))
-                    if posted.status_code != 409:
-                        posted.raise_for_status()
+                    if posted.status_code == 409:
+                        status["error"] = "Camera frame expired before its result arrived; skipping this frame."
+                        print("Camera " + job["deviceId"][:8] + ": obsolete result skipped", flush=True)
+                        continue
+                    posted.raise_for_status()
                     status["error"] = ""
                     print("Camera " + job["deviceId"][:8] + ": " + str(len(boxes)) +
                           " people, " + str(round(milliseconds)) + " ms", flush=True)

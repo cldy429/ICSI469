@@ -62,6 +62,12 @@ export class SensorRoom extends DurableObject {
         seenAt: d.lastSeen, calibrated: Boolean(d.roi), corners: d.roi?.points ?? [], revision: d.revision,
         frameAt: this.frames.get(d.id)?.at ?? null, frameId: this.frames.get(d.id)?.id ?? null,
         detections: d.vision && now - d.vision.at < VISION_TTL ? d.vision.detections : [],
+        vision: d.vision ? {
+          processedAt: d.vision.receivedAt, frameAt: d.vision.at, fresh: now - d.vision.at < VISION_TTL,
+          detected: d.vision.detections.length, inside: observations([d], now).length,
+          framesProcessed: d.framesProcessed ?? 0,
+        } : null,
+        frameWidth: this.frames.get(d.id)?.width ?? null, frameHeight: this.frames.get(d.id)?.height ?? null,
         inferenceMs: d.vision?.inferenceMs ?? null,
         audio: d.audio && now - d.audio.at < AUDIO_TTL ? {
           db: +d.audio.db.toFixed(1), baseline: +d.audio.baseline.toFixed(1), excess: +d.audio.excess.toFixed(1),
@@ -129,7 +135,8 @@ export class SensorRoom extends DurableObject {
           const frame = d?.history?.find(f => f.id === data.frameId);
           if (!d || !frame || now - frame.at > 8000 || frame.revision !== d.revision || (d.vision && frame.at <= d.vision.at)) return json({error: 'Obsolete frame'}, 409);
           if (!validDetections(data.detections) || !Number.isFinite(data.inferenceMs) || data.inferenceMs < 0 || data.inferenceMs > 120000) error('Invalid detections');
-          d.vision = {at: frame.at, detections: data.detections, inferenceMs: Math.round(data.inferenceMs)};
+          d.vision = {at: frame.at, receivedAt: now, detections: data.detections, inferenceMs: Math.round(data.inferenceMs)};
+          d.framesProcessed = (d.framesProcessed ?? 0) + 1;
           this.worker = {at: now, model: String(data.model ?? 'YOLO11n').slice(0, 64), error: ''};
           this.updateTracks(now); this.publish(); return json({ok: true, people: this.snapshot().people.length});
         }
