@@ -1,6 +1,7 @@
 // NAADAM field views — flat SVG drawings of the wrestling field, the race route and the archery target.
 // Each view builds its SVG once and then only moves the dots, so CSS transitions animate every change.
 import {spectatorClothes, spectatorFace, spectatorLook} from './spectators.js';
+import {RaceMap} from './race-map.js';
 import {WrestlingBoutPreview} from './bout-preview.js';
 const NS = 'http://www.w3.org/2000/svg';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -614,19 +615,13 @@ export function raceRoutePoint(fraction) {
   const t = (want - RT.len[i - 1]) / (RT.len[i] - RT.len[i - 1]);
   return RT.pts[i - 1].map((value, axis) => value + (RT.pts[i][axis] - value) * t);
 }
-function raceTangent(fraction) {
-  const before = raceRoutePoint(fraction - .002), after = raceRoutePoint(fraction + .002);
-  const length = Math.hypot(after[0] - before[0], after[1] - before[1]) || 1;
-  return [(after[0] - before[0]) / length, (after[1] - before[1]) / length];
-}
 
-export class RaceField {
-  constructor(host, {onPick}) {
-    this.host = host; this.onPick = onPick; this.nodes = new Map();
+export class RaceField extends RaceMap {
+  constructor(host, options) {
     const d = 'M' + RT.pts.map(point => point.map(n => n.toFixed(1)).join(' ')).join('L'), id = 'rf' + (++uid);
     const checkpoints = [3, 6, 9, 12, 15].map(km => {
       const [x, y] = raceRoutePoint(km / 18);
-      return `<g class="rf-checkpoint" transform="translate(${x} ${y})"><circle r="20"/><path d="M0 -22V-41"/><rect x="-25" y="-65" width="50" height="25" rx="7"/><text y="-48">${km} ${LABELS.km}</text></g>`;
+      return `<g class="rf-checkpoint" transform="translate(${x} ${y-20})"><g class="rf-distance"><path d="M0 0V-15"/><rect x="-25" y="-40" width="50" height="25" rx="4"/><text y="-23">${km} ${LABELS.km}</text></g></g>`;
     }).join('');
     const contours = Array.from({length: 9}, (_, i) => `<ellipse cx="290" cy="120" rx="${65 + i * 28}" ry="${25 + i * 15}" transform="rotate(-18 290 120)"/>`).join('')
       + Array.from({length: 7}, (_, i) => `<ellipse cx="730" cy="520" rx="${45 + i * 32}" ry="${15 + i * 16}" transform="rotate(-12 730 520)"/>`).join('');
@@ -638,15 +633,16 @@ export class RaceField {
       const x = 903 + i % 7 * 7, y = 208 + Math.floor(i / 7) * 9;
       return `<circle cx="${x}" cy="${y}" r="2.5" fill="${['#d7b778', '#b0c8ba', '#d17d61'][i % 3]}"/>`;
     }).join('');
-    this.svg = svg('0 0 1000 650', `
+    const course = svg('0 0 1000 650', `
       <defs>
         <linearGradient id="${id}-land" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#263e35"/><stop offset=".5" stop-color="#344b38"/><stop offset="1" stop-color="#1a3430"/></linearGradient>
         <radialGradient id="${id}-hill"><stop stop-color="#72815a" stop-opacity=".28"/><stop offset="1" stop-color="#334a37" stop-opacity="0"/></radialGradient>
         <pattern id="${id}-grid" width="80" height="80" patternUnits="userSpaceOnUse"><path d="M80 0H0V80" fill="none" stroke="#d7e0c0" stroke-width=".6" opacity=".08"/></pattern>
         <pattern id="${id}-checks" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#f8efd5"/><path d="M0 0h6v6H0zm6 6h6v6H6z" fill="#21342c"/></pattern>
       </defs>
-      <rect width="1000" height="650" fill="url(#${id}-land)"/>
-      <rect width="1000" height="650" fill="url(#${id}-grid)"/>
+      <g class="rf-world">
+      <rect x="-2000" y="-2000" width="5000" height="4650" fill="url(#${id}-land)"/>
+      <rect x="-2000" y="-2000" width="5000" height="4650" fill="url(#${id}-grid)"/>
       <ellipse cx="290" cy="120" rx="310" ry="180" fill="url(#${id}-hill)"/>
       <ellipse cx="730" cy="520" rx="300" ry="160" fill="url(#${id}-hill)"/>
       <g class="rf-contours">${contours}</g><g class="rf-grass">${grass}</g>
@@ -665,52 +661,9 @@ export class RaceField {
       <g transform="translate(884 174)"><path d="M-21 -22L18 22" stroke="#152b2a" stroke-width="10"/><path d="M-21 -22L18 22" stroke="url(#${id}-checks)" stroke-width="7"/><path d="M-24-24v-31h39v23h-39" fill="url(#${id}-checks)" stroke="#f0dbc0"/><rect x="-38" y="-87" width="76" height="27" rx="7" fill="#dfbd78"/><text class="rf-gate-label rf-finish-label" y="-69">${LABELS.finish}</text></g>
       ${spectators}${ger(945, 154, .65)}
       <g class="rf-compass" transform="translate(943 58)"><circle r="24"/><path d="M0-18 6 12 0 7-6 12Z"/><text y="-32">N</text></g>
-      <g class="rf-scale" transform="translate(46 601)"><path d="M0-5V0H${(RT.total / 9).toFixed(1)}V-5"/><text y="19">2 ${LABELS.km}</text></g>
-      <path class="rf-selected-trail"/>
-      <g class="rf-dots"></g>`, 'race');
-    this.svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-    this.layer = this.svg.querySelector('.rf-dots');
-    this.svg.addEventListener('click', event => { const node = event.target.closest('.rf-dot'); if (node) this.onPick(Number(node.dataset.racer)); });
-    host.replaceChildren(this.svg);
-  }
-
-  update({sorted = [], selected = 0} = {}) {
-    const present = new Set(sorted.map(horse => horse.id));
-    for (const [id, node] of this.nodes) if (!present.has(id)) { node.remove(); this.nodes.delete(id); }
-    for (const horse of sorted) {
-      let node = this.nodes.get(horse.id);
-      if (!node) {
-        node = document.createElementNS(NS, 'g');
-        node.setAttribute('class', 'rf-dot'); node.dataset.racer = horse.id; node.setAttribute('role', 'button'); node.setAttribute('tabindex', '0');
-        node.innerHTML = '<circle class="rf-hit" r="9"/><circle class="rf-halo" r="12"/><circle class="rf-body" r="3.8"/><text class="rf-num" y="-10"></text><g class="rf-tag"><rect x="-67" y="-43" width="134" height="25" rx="8"/><text y="-26"></text></g><title></title>';
-        node.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.onPick(horse.id); } });
-        this.layer.append(node); this.nodes.set(horse.id, node);
-      }
-      const fraction = horse.progress / 100, [tx, ty] = raceTangent(fraction), [x, y] = raceRoutePoint(fraction);
-      // Small stable display offsets distinguish the pack without changing telemetry progress.
-      const lane = (horse.id % 11 - 5) * 3.5, stagger = Math.floor(horse.id / 11) * 2.7;
-      move(node, x - ty * lane - tx * stagger, y + tx * lane - ty * stagger);
-      node.style.setProperty('--horse-color', horse.color);
-      node.querySelector('.rf-num').textContent = '#' + horse.bib;
-      node.querySelector('.rf-num').setAttribute('y', String(-12 - (horse.rank % 3) * 10));
-      node.querySelector('.rf-tag text').textContent = LABELS.lang === 'mn' ? horse.name : horse.en;
-      const label = `#${horse.bib} · ${horse.name} · ${horse.rank}/100 · ${horse.speed} km/h`;
-      node.setAttribute('aria-label', label); node.querySelector('title').textContent = label;
-      node.setAttribute('aria-pressed', String(horse.id === selected));
-      node.classList.toggle('selected', horse.id === selected);
-      node.classList.toggle('lead', horse.rank <= 5);
-      node.classList.toggle('finished', horse.finishedAt !== null);
-      node.querySelector('.rf-body').setAttribute('r', horse.id === selected ? '7' : horse.rank <= 5 ? '5.5' : '3.8');
-    }
-    const lead = sorted[0];
-    this.svg.querySelector('.rf-progress').setAttribute('stroke-dasharray', `${lead?.progress ?? 0} 100`);
-    const followed = sorted.find(horse => horse.id === selected), trail = this.svg.querySelector('.rf-selected-trail');
-    if (followed) {
-      const end = followed.progress / 100, points = Array.from({length: 25}, (_, i) => raceRoutePoint(Math.max(0, end - .065) + Math.min(end, .065) * i / 24));
-      trail.setAttribute('d', 'M' + points.map(point => point.join(' ')).join('L'));
-    } else trail.setAttribute('d', '');
-    for (const horse of sorted.slice(0, 5)) { const node = this.nodes.get(horse.id); if (node) this.layer.append(node); }
-    const chosen = this.nodes.get(selected); if (chosen) this.layer.append(chosen);
+      <g class="rf-scale" transform="translate(815 533)"><path d="M0-5V0H${(RT.total / 9).toFixed(1)}V-5"/><text y="19">2 ${LABELS.km}</text></g>
+      </g>`, 'race');
+    super(host, course, raceRoutePoint, {...options, lang: LABELS.lang});
   }
 }
 

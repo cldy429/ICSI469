@@ -1,7 +1,7 @@
 import {describe, it, expect, beforeAll} from 'vitest';
 import {env, SELF} from 'cloudflare:test';
 import {horseProfile} from '../src/horses.js';
-import {createRace, racingPacket, RACE_CYCLE_SECONDS} from '../src/racing-demo.js';
+import {createRace, racingPacket, RACE_CYCLE_SECONDS, RACE_SPEED} from '../src/racing-demo.js';
 
 let roster;
 beforeAll(async () => { const {results} = await env.DB.prepare('SELECT * FROM horses ORDER BY id').all(); roster = results.map(horseProfile); });
@@ -68,5 +68,22 @@ describe('100-horse registry and shared race', () => {
       expect((await get('/api/racing/state?age=unknown')).status).toBe(400);
       expect((await SELF.fetch('https://example.com/api/racing/state', {method: 'POST'})).status).toBe(405);
     } finally { await Promise.all(readers.map(reader => reader.cancel())); }
+  });
+
+  it('reports only completed km speeds, with identical history after joining mid-race', () => {
+    const plan = createRace(roster, 123);
+    const at = (time, source = plan) => racingPacket(source, time, {}).horses;
+    expect(at(0).every(h => h.splits.length === 0)).toBe(true);
+    const middle = at(76.5);
+    expect(at(76.5, createRace(roster, 123))).toEqual(middle);
+    const results = at(199);
+    for (const horse of middle) {
+      const final = results.find(h => h.id === horse.id);
+      expect(horse.splits.length).toBe(Math.floor(horse.progress * 18 / 100));
+      expect(horse.splits).toEqual(final.splits.slice(0, horse.splits.length));
+      expect(final.splits).toHaveLength(18);
+      const duration = final.splits.reduce((sum, speed) => sum + 3600 / speed, 0);
+      expect(Math.abs(duration - final.finishedAt * RACE_SPEED)).toBeLessThan(.4);
+    }
   });
 });

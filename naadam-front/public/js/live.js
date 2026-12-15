@@ -6,6 +6,7 @@ import {WrestlingTrackingField, RaceField, ArcheryField, setFieldLabels} from '.
 import {WrestlingTracker} from './wrestling.js';
 import {mergeComments, visibleComments} from './comments.js';
 import {sportIcon, knotMark} from './identity.js';
+import {raceGroup} from './racing.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -261,9 +262,11 @@ async function loadComments() {
 /* ---------------- Sport fields ---------------- */
 const fields = {};
 const pickRacer = i => window.naadamApp?.selectRacer(i);
+const raceOptions = {onPick: pickRacer, onPack: index => window.naadamApp?.selectPack(index)};
 function buildSportPages() {
   const rf = $('#race-field');
-  if (rf) { fields.race = new RaceField(rf, {onPick: pickRacer}); if (last('race')) fields.race.update(last('race')); }
+  fields.race?.destroy();
+  if (rf) { fields.race = new RaceField(rf, raceOptions); if (last('race')) fields.race.update(last('race')); }
   const af = $('#archery-field');
   if (af) { fields.archery = new ArcheryField(af); fields.archery.update(last('archery')); }
 }
@@ -467,7 +470,7 @@ function setLiveTab(tab) {
     const bout = wrestlingTracker.slotBouts[slot];
     if (bout) openProfile(bout.wrestlers[Number(marker.dataset.side)].id);
   });
-  if (tab === 'racing') liveField = new RaceField(host, {onPick: pickRacer});
+  if (tab === 'racing') liveField = new RaceField(host, raceOptions);
   if (tab === 'archery') liveField = new ArcheryField(host);
   syncWrestling();
   refreshLive();
@@ -496,7 +499,7 @@ function renderLiveControls() {
       <span class="lv-hint">${t('Тэмцээний явц шууд шинэчлэгдэнэ', 'Updates continuously')}${done ? ' · ' + t('Тэмцээн дууслаа', 'Tournament finished') : ''}</span>`;
   } else if (liveTab === 'racing') {
     box.innerHTML = `<button type="button" class="lv-btn red" data-act="pause">${racePaused ? '▶ ' + t('Үргэлжлүүлэх', 'Resume') : 'Ⅱ ' + t('Зогсоох', 'Pause')}</button>
-      <span class="lv-hint">${t('Морины цэг дээр дарж дагах', 'Tap a horse to follow it')}</span>`;
+      <span class="lv-hint">${t('Багц дээр дарж дагаарай', 'Tap a pack to follow it')}</span>`;
   } else {
     const a = last('archery');
     box.innerHTML = `<button type="button" class="lv-btn red" data-act="archpause">${a?.paused ? '▶ '+t('Үргэлжлүүлэх','Resume') : 'Ⅱ '+t('Түр зогсоох','Pause view')}</button>
@@ -528,9 +531,10 @@ function renderLiveScore() {
     }
   } else if (liveTab === 'racing') {
     const r = last('race'); if (!r) { box.innerHTML = ''; lower.innerHTML = ''; return; }
-    box.innerHTML = `<span class="lv-kicker">${t('ЭХНИЙ 10 / 100 МОРЬ', 'TOP 10 / 100 HORSES')} · 18 ${t('км', 'km')}</span><ol class="lv-race-list">${r.sorted.slice(0, 10).map((h, i) => `<li class="${h.id === r.selected ? 'on' : ''}" data-racer="${h.id}"><span class="lv-rank">${i + 1}</span><i style="background:${h.color}"></i><span><b>${esc(h.name)}</b><small>${esc(h.rider)}</small></span><em>${Math.min(100, h.progress).toFixed(0)}%</em></li>`).join('')}</ol>`;
+    const rows = r.pack == null ? r.sorted.slice(0, 10) : raceGroup(r.sorted, r.pack);
+    box.innerHTML = `<span class="lv-kicker">${r.pack == null ? t('ЭХНИЙ 10 / 100 МОРЬ', 'TOP 10 / 100 HORSES') : t('ДАГАЖ БУЙ БАГЦ', 'FOLLOWING PACK')} · 18 ${t('км', 'km')}</span><ol class="lv-race-list">${rows.map(h => `<li class="${h.id === r.selected ? 'on' : ''}" data-racer="${h.id}"><span class="lv-rank">${h.rank}</span><i style="background:${h.color}"></i><span><b>${esc(h.name)}</b><small>${esc(h.rider)}</small></span><em>${Math.min(100, h.progress).toFixed(0)}%</em></li>`).join('')}</ol>`;
     $$('[data-racer]', box).forEach(li => li.addEventListener('click', () => pickRacer(+li.dataset.racer)));
-    const lead = r.sorted.find(h => h.id === r.selected) ?? r.sorted[0];
+    const lead = r.sorted.find(h => h.id === r.selected) ?? rows[0];
     if (!lead) { lower.textContent = ''; return; }
     lower.innerHTML = `<b>${lead.rank}. ${esc(lead.name)}</b><span>${esc(lead.rider)}</span><small>${Math.round(Math.min(100, lead.progress) * 180).toLocaleString('en-US')} / 18,000 ${t('м', 'm')}</small>`;
   } else {

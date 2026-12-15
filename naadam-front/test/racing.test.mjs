@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {validRacePacket, filterHorses} from '../public/js/racing.js';
+import {validRacePacket, filterHorses, RACE_PACKS, packForRank, raceGroup, raceStats} from '../public/js/racing.js';
 import {raceRoutePoint} from '../public/js/field.js';
 import {createRace, racingPacket} from '../../naadam-api/src/racing-demo.js';
 
@@ -31,5 +31,45 @@ test('the whole schematic route stays visible and advances continuously to the f
     assert.ok(point[0] >= 50 && point[0] <= 950 && point[1] >= 80 && point[1] <= 600);
     assert.ok(Math.hypot(point[0] - previous[0], point[1] - previous[1]) < 3);
     previous = point;
+  }
+});
+
+test('rank packs cover every horse once and change on overtakes while individual tracking follows the bib', () => {
+  const sorted = frame(40).horses;
+  const packs = RACE_PACKS.map((_, i) => raceGroup(sorted, i));
+  assert.deepEqual(packs.map(pack => pack.length), [5, 5, 15, 25, 50]);
+  assert.deepEqual(packs.flat(), sorted);
+  for (const [i, pack] of packs.entries()) {
+    assert.ok(pack.every(h => packForRank(h.rank) === i));
+    assert.equal(RACE_PACKS[i].label, pack[0].rank + '–' + pack.at(-1).rank);
+  }
+  const changed = sorted.slice();
+  [changed[4], changed[5]] = [changed[5], changed[4]];
+  assert.equal(raceGroup(changed, 0)[4].id, sorted[5].id);
+  assert.equal(raceGroup(changed, 1)[0].id, sorted[4].id);
+  assert.equal(raceGroup(changed, null, 0)[0].id, 0);
+  assert.equal(raceGroup(changed, null).length, 100);
+});
+
+test('km averages use completed splits only and never treat a finisher as a stationary runner', () => {
+  const a = {speed: 0, finishedAt: 11, progress: 100, splits: [30, 60]};
+  const b = {speed: 42, finishedAt: null, progress: 85, splits: [40]};
+  const group = raceStats([a, b], 2000);
+  assert.equal(group.average, 42);
+  assert.equal(group.finished, 1);
+  assert.equal(group.spread, 300);
+  assert.deepEqual(group.splits, [{km: 1, count: 2, speed: 35}, {km: 2, count: 1, speed: 60}]);
+  assert.equal(raceStats([b], 2000, a).splits[1].speed, null);
+  assert.equal(raceStats([b], 2000, a).spread, 300);
+  assert.equal(raceStats([a], 2000).average, 40);
+  assert.equal(raceStats([], 2000).average, null);
+});
+
+test('stale or malformed split data cannot draw future km', () => {
+  const p = frame(0);
+  assert.ok(raceStats(p.horses, p.distance).splits.every(s => s.speed === null));
+  for (const splits of [[NaN], [-1], ['42'], [0], Array(19).fill(35)]) {
+    p.horses[0].splits = splits;
+    assert.equal(validRacePacket(p), false);
   }
 });

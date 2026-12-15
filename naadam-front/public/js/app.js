@@ -1,12 +1,14 @@
 // NAADAM frontend — simulated sport events are explicitly marked as DEMO.
-import {validRacePacket, filterHorses} from './racing.js';
+import {validRacePacket, filterHorses, RACE_PACKS, packForRank, raceGroup} from './racing.js';
+import {RaceDashboard} from './race-dashboard.js';
 import {ArcheryDemo} from './archery.js';
 import {initFieldViews} from './field-view.js';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const pages=['home','wrestling','racing','archery','live'];
 let currentPage='home', racePaused=false, age='Азарга', sse=null, soundOn=false, audioCtx=null;
-let racers=[], selectedRacer=0, lastDataTime=Date.now(), racePacket=null, pendingRace=null, finishAnnounced=null;
+let racers=[], selectedRacer=null, selectedPack=null, lastDataTime=Date.now(), racePacket=null, pendingRace=null, finishAnnounced=null;
+const dashboard = new RaceDashboard($('#race-dashboard'));
 const raceRows=new Map();
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -24,11 +26,16 @@ $('#sound-toggle').addEventListener('click',()=>{soundOn=!soundOn;$('#sound-togg
 
 
 function renderRace(){
-  const sorted=racers, query=$('#race-search').value, limit=Number($('#race-list-mode').value);
+  const sorted=racers, query=$('#race-search').value, mode=$('#race-list-mode');
   const focusedRow=document.activeElement?.closest('#leaderboard .leader-row');
-  const filtered=filterHorses(sorted,query,limit), host=$('#leaderboard');
+  const chosen=sorted.find(h=>h.id===selectedRacer);
+  const listPack=chosen ? packForRank(chosen.rank) : selectedPack;
+  const inPack=listPack!=null && mode.value==='pack' && !query.trim();
+  mode.options[0].textContent=inPack ? RACE_PACKS[listPack].label : raceText('Эхний 5','Top 5');
+  const limit=mode.value==='pack' ? (inPack ? sorted.length : 5) : Number(mode.value);
+  const filtered=filterHorses(inPack ? raceGroup(sorted,listPack) : sorted,query,limit), host=$('#leaderboard');
   $('#racer-count').textContent=filtered.items.length+' / '+(racePacket?.total??100);
-  $('#race-search-count').textContent=query?raceText(filtered.total+' морь олдлоо',filtered.total+' horses found'):raceText('100 морь талбай дээр · нэр, дугаараар хайх','100 horses on the map · search by name or bib');
+  $('#race-search-count').textContent=query?raceText(filtered.total+' морь олдлоо',filtered.total+' horses found'):inPack?raceText('Дагаж буй багц · байраар шинэчлэгдэнэ','Following pack · updated by rank'):raceText('100 морь · нэр, дугаараар хайх','100 horses · search by name or bib');
   if(!filtered.items.length){host.replaceChildren();const p=document.createElement('p');p.className='race-empty';p.textContent=sorted.length?raceText('Тохирох морь олдсонгүй.','No horses match.'):raceText('100 морины мэдээллийг татаж байна…','Loading 100 horses…');host.append(p);}
   const visible=new Set(filtered.items.map(h=>h.id));
   if(filtered.items.length)for(const child of [...host.children])if(!child.dataset.racer||!visible.has(Number(child.dataset.racer)))child.remove();
@@ -41,7 +48,7 @@ function renderRace(){
     if(host.children[index]!==row)host.insertBefore(row,host.children[index]??null);
   });
   if(focusedRow?.isConnected&&document.activeElement!==focusedRow)focusedRow.focus({preventScroll:true});
-  const leader=sorted[0], chosen=sorted.find(h=>h.id===selectedRacer), distance=racePacket?.distance??18000;
+  const leader=sorted[0], distance=racePacket?.distance??18000;
   const max=leader?.progress??0, finished=racePacket?.finishedCount??0;
   $('#race-distance').textContent=Math.round(max/100*distance).toLocaleString('en-US')+' / '+distance.toLocaleString('en-US')+' м';
   $('#track-fill').style.width=max+'%';
@@ -60,10 +67,22 @@ function renderRace(){
     $('#race-selected-distance').textContent=(chosen.progress/100*distance/1000).toFixed(2)+' / '+distance/1000+' '+raceText('км','km');
     $('#race-selected-trainer').textContent=chosen.trainer;$('#race-selected-rider').textContent=chosen.rider;
   }
-  const detail={...racePacket,sorted,paused:racePaused,selected:selectedRacer};emit('race',detail);
+  const detail={...racePacket,sorted,paused:racePaused,selected:selectedRacer,pack:selectedPack};
+  dashboard.update(detail);emit('race',detail);
   if(racePacket&&finished>=3&&finishAnnounced!==racePacket.runId){finishAnnounced=racePacket.runId;emit('race-finish',{podium:sorted.filter(h=>h.finishedAt!==null).slice(0,3)});}
 }
-function selectRacer(id){if(!racers.some(h=>h.id===id))return;selectedRacer=id;renderRace();sound(520,.055);}
+function selectRacer(id){
+  if(!racers.some(h=>h.id===id))return;
+  selectedRacer=id;selectedPack=null;
+  renderRace();sound(520,.055);
+}
+function selectPack(index){
+  if(index!=null && (!Number.isInteger(index)||!RACE_PACKS[index]||!racers.length))return;
+  selectedPack=index;selectedRacer=null;
+  if(index!=null)$('#race-search').value='';
+  $('#race-list-mode').value=index==null?'10':'pack';
+  renderRace();sound(520,.055);
+}
 function applyRace(packet){
   if(packet.runId!==racePacket?.runId){finishAnnounced=null;$('.lv-podium')?.remove();}
   racePacket=packet;racers=packet.horses;lastDataTime=Date.parse(packet.generatedAt);renderRace();
@@ -83,14 +102,19 @@ function connectRace(){
   stream.onerror=()=>{if(sse!==stream)return;status.textContent=raceText('Дахин холбогдож байна…','Reconnecting…');status.dataset.state='reconnecting';};
 }
 function ageChange(newAge){
-  age=newAge;racePacket=null;pendingRace=null;racers=[];finishAnnounced=null;raceRows.clear();selectedRacer=0;
+  age=newAge;racePacket=null;pendingRace=null;racers=[];finishAnnounced=null;raceRows.clear();selectedRacer=null;selectedPack=null;
+  if($('#race-list-mode').value==='pack')$('#race-list-mode').value='10';
+  $('.lv-podium')?.remove();
   racePaused=false;$('#race-pause').setAttribute('aria-pressed','false');$('#race-pause').innerHTML='Ⅱ <span>'+raceText('Түр зогсоох','Pause view')+'</span>';
   $$('.age-tab').forEach(button=>{button.classList.toggle('active',button.dataset.age===age);button.setAttribute('aria-pressed',String(button.dataset.age===age));});
   renderRace();connectRace();sound(600,.09);
 }
 $$('.age-tab').forEach(button=>button.addEventListener('click',()=>ageChange(button.dataset.age)));
 $('#race-search').addEventListener('input',renderRace);
-$('#race-list-mode').addEventListener('change',renderRace);
+$('#race-list-mode').addEventListener('change',event=>{
+  if(event.target.value==='pack' && !$('#race-search').value.trim())selectPack(0);
+  else renderRace();
+});
 $('#race-pause').addEventListener('click',()=>{
   racePaused=!racePaused;$('#race-pause').setAttribute('aria-pressed',String(racePaused));
   $('#race-pause').innerHTML=racePaused?'▶ <span>'+raceText('Үргэлжлүүлэх','Resume')+'</span>':'Ⅱ <span>'+raceText('Түр зогсоох','Pause view')+'</span>';
@@ -104,7 +128,7 @@ const archeryDemo=new ArcheryDemo($('#page-archery'),emit);
 function syncArchery(){archeryDemo.sync(!$('#splash')&&(currentPage==='archery'||currentPage==='live'&&window.naadamLiveTab==='archery'));}
 window.addEventListener('naadam:entered',syncArchery,{once:true});
 onHash();
-window.naadamApp={selectRacer,archery:archeryDemo,get page(){return currentPage}};
+window.naadamApp={selectRacer,selectPack,archery:archeryDemo,get page(){return currentPage}};
 initFieldViews();
 // Sticky header: доош гүйлгэсэн үед "scrolled" класс нэмж header-ийг нарийсгана.
 {const bar=$('.topbar');const onScroll=()=>bar.classList.toggle('scrolled',window.scrollY>24);window.addEventListener('scroll',onScroll,{passive:true});onScroll()}

@@ -46,11 +46,10 @@
       <div class="page-heading race-heading"><div><span class="micro-label">02 / ХУРДАН МОРИНЫ УРАЛДААН</span><h2 id="racing-title">Хурдан <em>морь</em></h2><p>Уралдааны зам, морины хурд, эрэмбэ.</p></div><div class="race-heading-status"><span class="race-total-badge">100 <small>МОРЬ</small></span><span id="race-stream-state" role="status">Холбогдож байна…</span></div></div>
       <div class="racing-grid">
         <div class="race-main arena-viewer" id="racing-viewer" data-field-view="racing">
-          <div class="viewer-bar"><div class="viewer-title"><span class="live-flag"><span class="stream-dot"></span> ХҮЙ ДОЛООН ХУДАГ</span><span>18 КМ · ЗАМЫН ДЕМО</span></div><div class="viewer-controls"><button type="button" class="viewer-control" data-go="live" aria-label="Нэгдсэн талбай руу орох">● <span>Live</span></button><button type="button" class="viewer-control" id="race-pause" aria-pressed="false" aria-label="Уралдааны дүрслэлийг түр зогсоох">Ⅱ <span>Түр зогсоох</span></button><button type="button" class="viewer-control field-expand" data-field-expand aria-controls="racing-viewer" aria-expanded="false" aria-label="Талбайг томруулах" title="Талбайг томруулах"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="field-expand-icon" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="field-shrink-icon" d="M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5"/></svg><span>Томруулах</span></button></div></div>
+          <div class="viewer-bar"><div class="viewer-title"><span class="live-flag"><span class="stream-dot"></span> ХҮЙ ДОЛООН ХУДАГ</span><span>18 КМ · 12× ДЕМО</span></div><div class="viewer-controls"><button type="button" class="viewer-control" data-go="live" aria-label="Нэгдсэн талбай руу орох">● <span>Live</span></button><button type="button" class="viewer-control" id="race-pause" aria-pressed="false" aria-label="Уралдааны дүрслэлийг түр зогсоох">Ⅱ <span>Түр зогсоох</span></button><button type="button" class="viewer-control field-expand" data-field-expand aria-controls="racing-viewer" aria-expanded="false" aria-label="Талбайг томруулах" title="Талбайг томруулах"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="field-expand-icon" d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path class="field-shrink-icon" d="M4 9h5V4m6 0v5h5M9 20v-5H4m16 0h-5v5"/></svg><span>Томруулах</span></button></div></div>
           <div class="canvas-wrap field-wrap race-map-wrap arena-stage">
             <div id="race-field" class="field-layer" role="group" aria-label="100 морины уралдааны зам, шууд байрлал"></div>
             <div class="race-map-hud"><span><small>ТЭРГҮҮЛЭГЧ</small><b id="race-leader-name">—</b></span><span><small>БАРИАНД ИРСЭН</small><b id="race-finished-count">0 / 100</b></span></div>
-            <div class="race-map-legend"><span><i class="race-key-lead"></i>Эхний 5</span><span><i class="race-key-horse"></i>Морьд</span><span><i class="race-key-selected"></i>Дагаж буй</span><small>12× ДЕМО</small></div>
           </div>
           <div class="race-timeline"><div class="timeline-top"><span>ТЭРГҮҮЛЭГЧИЙН ТУУЛСАН ЗАМ</span><strong id="race-distance">0 / 18,000 м</strong></div><div class="track-progress"><div id="track-fill" class="track-fill"></div><span class="finish-flag">⚑</span></div><div class="timeline-foot"><span>ГАРАА</span><span id="race-phase">Уралдаан эхэлж байна</span><span>БАРИА</span></div></div>
           <section class="race-selected" id="race-selected" hidden aria-label="Сонгосон морины мэдээлэл">
@@ -58,14 +57,36 @@
             <div class="race-selected-stats"><span><small>БАЙР</small><b id="race-selected-rank"></b></span><span><small>ХУРД</small><b id="race-selected-speed"></b></span><span><small>ТУУЛСАН</small><b id="race-selected-distance"></b></span></div>
             <div class="race-selected-people"><span>Уяач <b id="race-selected-trainer"></b></span><span>Унаач <b id="race-selected-rider"></b></span><small>Зохиомол демо бүртгэл</small></div>
           </section>
+          <section id="race-dashboard" class="race-stats" aria-labelledby="rs-title">
+            <div class="rs-head"><h3 id="rs-title">Уралдааны статистик</h3><b class="rs-scope"></b></div>
+            <dl class="rs-metrics">
+              <div><dt class="rs-mean-label">Одоогийн дундаж</dt><dd><b class="rs-average">—</b> км/ц</dd></div>
+              <div><dt class="rs-peak-label">Дээд хурд</dt><dd><b class="rs-fastest">—</b> км/ц</dd></div>
+              <div><dt class="rs-gap-label">Эхний ба сүүлийн зай</dt><dd><b class="rs-spread">—</b> м</dd></div>
+              <div><dt>Барианд ирсэн</dt><dd><b class="rs-finished">—</b></dd></div>
+            </dl>
+            <div class="rs-heading"><h4>Км бүрийн дундаж хурд <small>км/ц</small></h4><span class="rs-compare" hidden>Бүх морь</span></div>
+            <div class="rs-chart">
+              <div class="rs-axis" aria-hidden="true"></div>
+              <div class="rs-plot">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  <defs><linearGradient id="rs-fill" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".22"/><stop offset="1" stop-color="currentColor" stop-opacity=".015"/></linearGradient></defs>
+                  <path class="rs-area" fill="url(#rs-fill)"/><path class="rs-reference"/><path class="rs-trend"/>
+                </svg>
+                <div class="rs-bins" role="group" aria-label="Километр бүрийн хурд"></div>
+                <div class="rs-empty">Эхний км-ийг туулмагц график гарна.</div>
+              </div>
+            </div>
+            <div class="rs-detail"><b class="rs-km"></b><strong class="rs-value"></strong><span class="rs-change"></span><span class="rs-count"></span></div>
+          </section>
         </div>
         <aside class="racing-aside">
           <div class="aside-top"><span class="micro-label">НАСНЫ АНГИЛАЛ</span><div class="age-tabs" role="group" aria-label="Морины насны ангилал"><button class="age-tab active" data-age="Азарга" aria-pressed="true" type="button">Азарга</button><button class="age-tab" data-age="Соёолон" aria-pressed="false" type="button">Соёолон</button><button class="age-tab" data-age="Их нас" aria-pressed="false" type="button">Их нас</button></div></div>
           <div class="aside-heading"><h3>Уралдааны <em>явц</em></h3><span id="racer-count">0 / 100</span></div>
-          <div class="race-search"><label for="race-search">Морь хайх</label><input id="race-search" type="search" placeholder="Нэр, дугаар, уяач…" autocomplete="off"/><select id="race-list-mode" aria-label="Харагдах морины тоо"><option value="10">Эхний 10</option><option value="100">Бүх 100</option></select></div>
+          <div class="race-search"><label for="race-search">Морь хайх</label><input id="race-search" type="search" placeholder="Нэр, дугаар, уяач…" autocomplete="off"/><select id="race-list-mode" aria-label="Харагдах морины тоо"><option value="pack">Эхний 5</option><option value="10" selected>Эхний 10</option><option value="100">Бүх 100</option></select></div>
           <p id="race-search-count" class="race-search-count">100 морь талбай дээр · нэр, дугаараар хайх</p>
           <div id="leaderboard" class="leaderboard" aria-label="Морьдын эрэмбэ"></div>
-          <div class="aside-footer"><div><small>ДЭЭЖ ХУРД</small><b id="top-speed">— км/ц</b></div><div><small>СҮҮЛИЙН МЭДЭЭ</small><b id="last-update">—</b></div></div>
+          <div class="aside-footer"><div><small>ДЭЭД ХУРД</small><b id="top-speed">— км/ц</b></div><div><small>СҮҮЛИЙН МЭДЭЭ</small><b id="last-update">—</b></div></div>
         </aside>
       </div>
     </section>
