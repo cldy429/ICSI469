@@ -14,7 +14,7 @@
     root.dataset.theme = next;
     try { localStorage.setItem(KEY, next); } catch (e) {}
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', next === 'light' ? '#f2ecde' : '#222b2a');
+    if (meta) meta.setAttribute('content', next === 'light' ? '#F0F5F7' : '#182322');
     var btn = document.getElementById('theme-toggle');
     if (btn) btn.setAttribute('aria-pressed', String(next === 'light'));
   }

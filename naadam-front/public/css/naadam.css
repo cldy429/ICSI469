@@ -1,8 +1,8 @@
-/* Naadam identity: warm paper, copper red, indigo and restrained textile borders. */
+/* Naadam identity: soft blue, muted gold and restrained textile borders. */
 :root, html[data-theme="light"] {
-  --na-paper: #f2ecde; --na-surface: #fbf8ef; --na-panel: #f7f1e5; --na-ink: #263e49;
-  --na-muted: #78796b; --na-red: #a04732; --na-red-hover: #823723; --na-blue: #294d60;
-  --na-accent: #a04732; --na-line: #d5c9b1; --na-soft: #e7dfcf;
+  --na-paper: #F0F5F7; --na-surface: #FFFFFF; --na-panel: #DFEBEF; --na-ink: #263F50;
+  --na-muted: #718693; --na-red: #A63E32; --na-red-hover: #853126; --na-blue: #477D98;
+  --na-accent: #B58A36; --na-line: #D0DEE3; --na-soft: var(--na-panel);
   --navy: var(--na-paper); --navy2: var(--na-surface); --cream: var(--na-ink); --white: var(--na-ink);
   --gold: var(--na-accent); --goldLight: var(--na-accent); --red: var(--na-red); --line: var(--na-line); --muted: var(--na-muted);
   --lv-bg: var(--na-paper); --lv-card: var(--na-surface); --lv-card-solid: var(--na-surface);
@@ -10,9 +10,9 @@
   --lv-radius: 2px; --lv-shadow: none;
 }
 html[data-theme="dark"] {
-  --na-paper: #222c2c; --na-surface: #293535; --na-panel: #2c3938; --na-ink: #ebe1cb;
-  --na-muted: #b4b5a4; --na-red: #a9523c; --na-red-hover: #bd6347; --na-blue: #9fb9b8;
-  --na-accent: #deb58e; --na-line: #53605a; --na-soft: #35403c;
+  --na-paper: #182322; --na-surface: #24312F; --na-panel: #2C3B37; --na-ink: #F1E8D5;
+  --na-muted: #B5BBAE; --na-red: #D45B46; --na-red-hover: #E36C52; --na-blue: #91B6C0;
+  --na-accent: #E0B65F; --na-line: #45544C; --na-soft: var(--na-panel);
   --navy: var(--na-paper); --navy2: var(--na-surface); --cream: var(--na-ink); --white: var(--na-ink);
   --gold: var(--na-accent); --goldLight: var(--na-accent); --red: var(--na-red); --line: var(--na-line); --muted: var(--na-muted);
   --lv-bg: var(--na-paper); --lv-card: var(--na-surface); --lv-card-solid: var(--na-surface);
@@ -21,10 +21,10 @@ html[data-theme="dark"] {
 html[data-theme] body { background: var(--na-paper); color: var(--na-ink); }
 html[data-theme] .app { max-width: none; }
 html[data-theme] .app::before { content: none; }
-::selection { background: #a0473233; color: inherit; }
+::selection { background: var(--na-soft); color: inherit; }
 html[data-theme] :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--na-blue); outline-offset: 4px; }
 html[data-theme] .top-line { height: 6px; background: var(--na-red); }
-html[data-theme] .topbar, html[data-theme] .topbar.scrolled { height: 80px; padding: 0 max(4.8vw, 24px); border-bottom: 1px solid var(--na-line); background: var(--na-paper); color: var(--na-ink); backdrop-filter: none; box-shadow: none; }
+html[data-theme] .topbar, html[data-theme] .topbar.scrolled { height: 80px; padding: 0 max(4.8vw, 24px); border-bottom: 1px solid var(--na-line); background: var(--na-paper); color: var(--na-ink); backdrop-filter: blur(18px); box-shadow: 0 8px 28px rgba(36, 49, 47, .08); }
 html[data-theme] .brand { gap: 12px; }
 html[data-theme] .brand-symbol { width: 40px; height: 40px; color: var(--na-red); }
 html[data-theme] .brand-symbol svg { width: 100%; height: 100%; }

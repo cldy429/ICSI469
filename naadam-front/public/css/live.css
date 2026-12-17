@@ -16,11 +16,11 @@
 }
 html[data-theme="light"] {
   --lv-bg: #f6efe3;
-  --lv-card: rgba(255, 255, 255, .7);
+  --lv-card: rgba(217, 19, 19, 0.7);
   --lv-card-solid: #fffaf2;
   --lv-border: rgba(120, 84, 30, .16);
-  --lv-text: #14283a;
-  --lv-muted: #5b6b73;
+  --lv-text: #264661;
+  --lv-muted: #4f5f67;
   --lv-accent: #9a6a26;
   --lv-shadow: 0 30px 70px -35px rgba(60, 40, 10, .45);
 }
