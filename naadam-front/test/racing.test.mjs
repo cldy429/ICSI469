@@ -75,7 +75,7 @@ test('stale or malformed split data cannot draw future km', () => {
 });
 
 test('archived frames match the live demo when seeking forwards and backwards', async () => {
-  const {encodeReplay} = await import('../../naadam-api/src/race-replays.js');
+  const {encodeReplay} = await import('../../naadam-api/test/replay-fixture.js');
   const {validReplay, replayFrame} = await import('../public/js/race-replay.js');
   const duration = Math.ceil(Math.max(...plan.map(h => h.finish)));
   const saved = encodeReplay({plan, age: 'Азарга', runId: 'shared-test', startedAt: Date.now(), duration});

@@ -1,43 +1,72 @@
 import {describe, it, expect} from 'vitest';
 import {env, SELF, runInDurableObject, runDurableObjectAlarm} from 'cloudflare:test';
-import {storeReplay} from '../src/race-replays.js';
+import {RACE_CYCLE_SECONDS} from '../src/racing-demo.js';
+import {encodeReplay} from './replay-fixture.js';
 
 const request = (path, method = 'GET') => SELF.fetch('https://example.com/api/racing/' + path, {method});
 const age = 'Их нас';
 const query = '?age=' + encodeURIComponent(age);
 
 describe('Private R2 horse replays', () => {
-  it('queues one archive per race, waits for the finish, then serves only that division', async () => {
+  it('keeps state requests, live viewers, finishes and new races free of archive jobs', async () => {
+    const arena = env.RACING.getByName('race-' + age);
+    expect((await request('state' + query)).status).toBe(200);
+    const stream = await request('events' + query);
+    const reader = stream.body.getReader();
+    try { expect((await reader.read()).done).toBe(false); }
+    finally { await reader.cancel(); }
+    expect(await runDurableObjectAlarm(arena)).toBe(false);
+    await runInDurableObject(arena, async (room, {storage}) => {
+      const original = room.run;
+      try {
+        room.run = {...original, startedAt: Date.now() - (RACE_CYCLE_SECONDS - 1) * 1000};
+        const finished = room.snapshot(age);
+        expect(finished.finishedCount).toBe(100);
+        room.run.startedAt -= 2000;
+        expect(room.snapshot(age).runId).not.toBe(finished.runId);
+      } finally {
+        room.run = original;
+      }
+      expect(await storage.getAlarm()).toBeNull();
+      expect(await storage.get('scheduledCycle')).toBeUndefined();
+      expect((await storage.list({prefix: 'replay:'})).size).toBe(0);
+    });
+    expect((await env.RACE_REPLAYS.list()).objects).toHaveLength(0);
+  });
+
+  it('discards earlier pending jobs while keeping saved replays and the live clock', async () => {
     const arena = env.RACING.getByName('race-' + age);
     const live = await (await request('state' + query)).json();
-    await request('state' + query);
-    const pending = await runInDurableObject(arena, async (_, state) =>
-      Array.from((await state.storage.list({prefix:'replay:'})).entries()));
-    expect(pending).toHaveLength(1);
-    const [[key, job]] = pending;
-    expect(job.runId).toBe(live.runId);
-    await runDurableObjectAlarm(arena);
-    expect((await (await request('replays' + query)).json()).items).toEqual([]);
-    // Simulate the completion time without sleeping or starting a second live cycle.
-    job.startedAt = Date.now() - (job.duration + 1) * 1000;
-    await runInDurableObject(arena, async (_, state) => state.storage.put(key, job));
+    const {plan, clock} = await runInDurableObject(arena, async (room, {storage}) =>
+      ({plan: room.plan, clock: await storage.get('race')}));
+    const duration = Math.ceil(Math.max(...plan.map(h => h.finish)));
+    const startedAt = Date.now() - 2 * RACE_CYCLE_SECONDS * 1000;
+    const job = {age, plan, duration, runId: live.runId, startedAt};
+    const saved = encodeReplay(job);
+    const id = (9999999999999 - startedAt) + '-' + crypto.randomUUID();
+    const key = 'racing/v1/ikh-nas/' + id + '.json';
+    await env.RACE_REPLAYS.put(key, JSON.stringify(saved), {
+      customMetadata: {startedAt: saved.startedAt, duration: String(duration), runId: saved.runId},
+    });
+    await runInDurableObject(arena, async (_, {storage}) => {
+      await storage.put('scheduledCycle', 1);
+      for (const time of [startedAt, Date.now()]) {
+        await storage.put('replay:' + time, {...job, startedAt: time});
+      }
+      await storage.setAlarm(Date.now() + 60000);
+    });
     expect(await runDurableObjectAlarm(arena)).toBe(true);
-    await storeReplay(env.RACE_REPLAYS, job);
-    const {items} = await (await request('replays' + query)).json();
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({runId: live.runId, duration: job.duration});
-    const path = 'replays/' + items[0].id;
-    expect((await request(path)).status).toBe(404);
-    const replay = await (await request(path + query)).json();
-    expect(replay.frames[0].finishedCount).toBe(0);
-    expect(replay.frames.at(-1).finishedCount).toBe(100);
-    expect(replay.frames).toHaveLength(job.duration + 1);
-    expect(replay.roster).toHaveLength(100);
     expect(await runDurableObjectAlarm(arena)).toBe(false);
-    await storeReplay(env.RACE_REPLAYS, {...job, startedAt:job.startedAt - 200000});
-    const list = await (await request('replays' + query)).json();
-    expect(list.items).toHaveLength(2);
-    expect(list.items[0].id).toBe(items[0].id);
+    await runInDurableObject(arena, async (_, {storage}) => {
+      expect(await storage.get('scheduledCycle')).toBeUndefined();
+      expect((await storage.list({prefix: 'replay:'})).size).toBe(0);
+      expect(await storage.get('race')).toEqual(clock);
+    });
+    expect((await env.RACE_REPLAYS.list()).objects.map(o => o.key)).toEqual([key]);
+    const {items} = await (await request('replays' + query)).json();
+    expect(items).toEqual([{id, runId: saved.runId, startedAt: saved.startedAt, duration}]);
+    expect((await request('replays/' + id)).status).toBe(404);
+    expect(await (await request('replays/' + id + query)).json()).toEqual(saved);
   });
 
   it('rejects invalid divisions, arbitrary keys and client writes', async () => {

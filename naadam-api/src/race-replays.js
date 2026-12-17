@@ -1,37 +1,9 @@
-import {RACE_AGES, RACE_DISTANCE, RACE_SPEED, racingPacket} from './racing-demo.js';
+import {RACE_AGES} from './racing-demo.js';
 import {json} from './responses.js';
 
 const divisions = {'Азарга': 'azarga', 'Соёолон': 'soyoolon', 'Их нас': 'ikh-nas'};
 const prefix = age => 'racing/v1/' + divisions[age] + '/';
 const validId = /^\d{13}-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-
-// Re-sample the same immutable demo plan at whole seconds. This fills even the
-// start of a race first opened midway through, independently of SSE disconnects.
-export function encodeReplay({plan, age, runId, startedAt, duration}) {
-  const frames = [];
-  let roster;
-  for (let second = 0; second <= duration; second++) {
-    const {horses, finishedCount} = racingPacket(plan, second, {});
-    frames.push({finishedCount, order: horses.map(h => [h.id, h.progress, h.speed, h.splits.length])});
-    if (second === duration) {
-      if (finishedCount !== horses.length) throw new Error('Incomplete race');
-      roster = horses.map(({rank, speed, progress, ...profile}) => profile).sort((a, b) => a.id - b.id);
-    }
-  }
-  return {version: 1, age, runId, startedAt: new Date(startedAt).toISOString(), duration,
-    distance: RACE_DISTANCE, simulationSpeed: RACE_SPEED, roster, frames};
-}
-
-export async function storeReplay(bucket, job) {
-  const replay = encodeReplay(job);
-  // R2 lists in key order. Invert the start time so recent races come first.
-  const id = String(9999999999999 - job.startedAt).padStart(13, '0') + '-' + job.runId.split(':')[0];
-  await bucket.put(prefix(job.age) + id + '.json', JSON.stringify(replay), {
-    httpMetadata: {contentType: 'application/json'},
-    customMetadata: {startedAt: replay.startedAt, duration: String(replay.duration), runId: replay.runId},
-    onlyIf: new Headers({'If-None-Match': '*'}),
-  });
-}
 
 export async function replayResponse(request, bucket) {
   if (request.method !== 'GET') return json({error: 'Use GET'}, 405, {Allow: 'GET'});

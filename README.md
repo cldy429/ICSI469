@@ -179,9 +179,7 @@ Pause freezes only the current viewer's display. The server keeps running; resum
 
 On `/#racing`, choose an age class and open **Replay**. The archive lists start times in Ulaanbaatar time and durations on the 12× demo clock. Choose a race and press **Үзэх**. Use pause, the timeline or 1×/2×/5×/10× playback. The map, horse cards, rankings and speed chart all use the selected second. **Шууд руу буцах** resumes the latest live frame. Changing age or leaving the page also exits replay.
 
-For each race accessed through the live stream or state API, `RacingArena` schedules a finish alarm and saves the demo plan to Durable Object storage. After the final crossing the alarm samples the same plan at whole seconds, including the portion before the first viewer joined. It writes one JSON file in `racing/v1/{division}/` in R2. The file holds one roster with split speeds and finish times, plus each second's ordered horse IDs, progress, speed and completed split counts. Repeated alarms use the same object key. Races with no viewers or state requests do not start new archive jobs.
-
-For the first replay, open the race and allow all 100 horses to finish, then refresh the archive list. Local Wrangler uses its own simulated R2 bucket. The deployed API serves demo replay data through read-only routes. The bucket itself stays private. The list limit does not expire archived files.
+The API reads existing replays from the private R2 bucket under `racing/v1/{division}/`. Watching a live race, opening the state API and finishing a race leave the archive unchanged. Pending jobs from the previous version are discarded when their alarms fire. Each saved JSON file contains one roster, split speeds, finish times and second-by-second race positions. The list shows up to 20 replays per age class. Older files remain in R2. Local Wrangler uses a separate simulated bucket that may be empty.
 
 ## 50 archers and automatic TARGET VIEW
 
@@ -215,7 +213,7 @@ naadam-api/
   src/horses.js           D1 horse registry and profile API
   src/racing-demo.js      deterministic pace and finish order for 100 horses
   src/racing-arena.js     shared race clock, persistence and SSE
-  src/race-replays.js     archive encoding and private R2 access
+  src/race-replays.js     read-only replay list and playback from private R2
   src/archers.js          D1 archer profile API
   src/archery-demo.js     four-round automatic shot plan and score calculation
   src/archery-arena.js    shared archery clock, persistence and SSE

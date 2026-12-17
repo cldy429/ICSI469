@@ -90,7 +90,7 @@ export class RaceReplay {
         });
         this.list.replaceChildren(...options);
         this.list.hidden = this.watch.hidden = !options.length;
-        if (!options.length) this.message.textContent = t('Бүх морь барианд орсны дараа жагсаалтыг шинэчлээрэй.', 'Refresh after all horses finish.');
+        if (!options.length) this.message.textContent = t('Энэ насны ангилалд хадгалсан давталт алга.', 'No saved replays for this age class.');
         return;
       }
       if (!validReplay(data, this.age)) throw new Error('Invalid replay');
