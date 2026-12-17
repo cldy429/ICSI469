@@ -3,6 +3,9 @@
   "name": "naadam-api",
   "main": "src/index.js",
   "compatibility_date": "2026-11-19",
+  "r2_buckets": [
+    { "binding": "RACE_REPLAYS", "bucket_name": "naadam-replays" }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

@@ -162,7 +162,7 @@ export class RaceMap {
     const card = this.preview, t = this.t;
     const gap = Math.round((sorted[0].progress - h.progress) * distance / 100);
     const status = h.finishedAt != null ? t('Барианд', 'Finished') :
-      paused ? t('Түр зогссон', 'Paused') : t('Шууд', 'Live');
+      paused ? t('Түр зогссон', 'Paused') : this.frame.replay ? t('Давталт', 'Replay') : t('Шууд', 'Live');
     card.querySelector('strong').textContent = '#' + h.bib + ' · ' + t(h.name, h.en);
     card.querySelector('b').textContent = t(h.rank + '-р байр', 'Rank ' + h.rank);
     card.querySelector('.rf-preview-rider').textContent = status + ' · ' + t('Унаач ', 'Rider ') + h.rider + ' · ' + h.origin.split(',')[0];
@@ -176,7 +176,7 @@ export class RaceMap {
 
   update(frame) {
     const key = frame.selected != null ? 'horse-' + frame.selected : frame.pack != null ? 'pack-' + frame.pack : '';
-    const changed = key !== this.key, restart = this.frame?.runId !== frame.runId;
+    const changed = key !== this.key, restart = this.frame?.runId !== frame.runId || this.frame?.replay !== frame.replay;
     this.key = key;
     this.frame = frame;
     this.following = Boolean(key);
@@ -189,7 +189,7 @@ export class RaceMap {
     this.first.disabled = this.selector.disabled = !frame.sorted.length;
     this.selector.value = frame.pack ?? '';
     this.world.querySelector('.rf-progress').setAttribute('stroke-dasharray', (frame.sorted[0]?.progress ?? 0) + ' 100');
-    this.draw(restart ? 0 : changed ? 460 : 1000);
+    this.draw(restart ? 0 : changed ? 460 : frame.motionMs ?? 1000);
   }
 
   reset() {

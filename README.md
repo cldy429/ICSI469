@@ -30,6 +30,8 @@ The API provides:
 - `GET /api/horses/:id`: one horse profile, IDs 0–99 and bib numbers 1–100.
 - `GET /api/racing/events?age=Азарга`: shared positions, speed and ranking for all 100 horses every second. Supported age classes: `Азарга`, `Соёолон`, `Их нас`.
 - `GET /api/racing/state?age=Азарга`: the same race snapshot without an SSE connection.
+- `GET /api/racing/replays?age=Азарга` returns up to 20 recent completed races for one division.
+- `GET /api/racing/replays/{id}?age=Азарга` reads one archived race through the API.
 - `GET /api/archers`: all 50 D1 archer profiles; optional `gender=male|female`, `limit` up to 50 and `offset`.
 - `GET /api/archers/:id`: one archer, IDs 0–49 and bibs 1–50.
 - `GET /api/archery/events?gender=male&speed=5`: automatic shots, scores and rankings via SSE every second. Divisions: `male`, `female`; speeds: `1`, `5`, `10`.
@@ -173,6 +175,14 @@ The dashboard below the map follows the same selection. The server derives each 
 
 Pause freezes only the current viewer's display. The server keeps running; resume immediately applies its newest frame. There is no independent browser race generator. SSE reconnects to the server's shared clock after a connection failure. `src/racing-demo.js` owns the mock movement; `src/racing-arena.js` owns persistence and streaming.
 
+### Horse race replay
+
+On `/#racing`, choose an age class and open **Replay**. The archive lists start times in Ulaanbaatar time and durations on the 12× demo clock. Choose a race and press **Үзэх**. Use pause, the timeline or 1×/2×/5×/10× playback. The map, horse cards, rankings and speed chart all use the selected second. **Шууд руу буцах** resumes the latest live frame. Changing age or leaving the page also exits replay.
+
+For each race accessed through the live stream or state API, `RacingArena` schedules a finish alarm and saves the demo plan to Durable Object storage. After the final crossing the alarm samples the same plan at whole seconds, including the portion before the first viewer joined. It writes one JSON file in `racing/v1/{division}/` in R2. The file holds one roster with split speeds and finish times, plus each second's ordered horse IDs, progress, speed and completed split counts. Repeated alarms use the same object key. Races with no viewers or state requests do not start new archive jobs.
+
+For the first replay, open the race and allow all 100 horses to finish, then refresh the archive list. Local Wrangler uses its own simulated R2 bucket. The deployed API serves demo replay data through read-only routes. The bucket itself stays private. The list limit does not expire archived files.
+
 ## 50 archers and automatic TARGET VIEW
 
 Open `/#archery`. D1 migration `naadam-api/migrations/0003_archers.sql` adds 50 fictional registrations: **25 men and 25 women**. It preserves the original twelve demo names. Each profile has a stable ID/bib, name, gender, home aimag, title, club, birth year, experience and simulated skill. No archer roster is stored in frontend `data.js` or `app.js`.
@@ -205,6 +215,7 @@ naadam-api/
   src/horses.js           D1 horse registry and profile API
   src/racing-demo.js      deterministic pace and finish order for 100 horses
   src/racing-arena.js     shared race clock, persistence and SSE
+  src/race-replays.js     archive encoding and private R2 access
   src/archers.js          D1 archer profile API
   src/archery-demo.js     four-round automatic shot plan and score calculation
   src/archery-arena.js    shared archery clock, persistence and SSE
@@ -222,6 +233,7 @@ naadam-front/
   public/js/wrestlers.js  API summaries and deduplicated profile cache
   public/js/racing.js     race packet validation, roster filters, rank groups and statistics
   public/js/race-map.js   map camera, pack pins and zoom controls
+  public/js/race-replay.js   archive browser, playback and seeking
   public/js/race-dashboard.js   speed chart and live statistics
   public/css/racing.css   responsive race map, roster and selected-horse card
   public/js/archery.js    archery stream, controls, search and profile display
@@ -242,6 +254,8 @@ cd naadam-api
 npx wrangler login
 cd ..
 ```
+
+Before deploying the replay feature, enable R2 under **Storage & databases → R2 → Overview** in the Cloudflare account that owns `naadam-api`. Create the private bucket `naadam-replays` once. The `RACE_REPLAYS` binding is in `naadam-api/wrangler.jsonc`. The frontend uses its existing API service binding. No public R2 endpoint or browser credentials are needed.
 
 Deploy the backend first, followed by the frontend:
 

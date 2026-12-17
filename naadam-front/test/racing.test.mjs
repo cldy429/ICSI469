@@ -73,3 +73,21 @@ test('stale or malformed split data cannot draw future km', () => {
     assert.equal(validRacePacket(p), false);
   }
 });
+
+test('archived frames match the live demo when seeking forwards and backwards', async () => {
+  const {encodeReplay} = await import('../../naadam-api/src/race-replays.js');
+  const {validReplay, replayFrame} = await import('../public/js/race-replay.js');
+  const duration = Math.ceil(Math.max(...plan.map(h => h.finish)));
+  const saved = encodeReplay({plan, age: 'Азарга', runId: 'shared-test', startedAt: Date.now(), duration});
+  assert.ok(validReplay(saved, 'Азарга'));
+  assert.equal(validReplay(saved, 'Соёолон'), false);
+  for (const second of [0, 90, 125, duration, 50, 1]) {
+    const view = replayFrame(saved, second);
+    assert.ok(validRacePacket(view));
+    assert.deepEqual(view.horses, frame(second).horses);
+    assert.equal(view.finishedCount, frame(second).finishedCount);
+    assert.ok(view.replay);
+  }
+  saved.frames[10].order.pop();
+  assert.equal(validReplay(saved, 'Азарга'), false);
+});

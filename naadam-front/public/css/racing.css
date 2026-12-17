@@ -243,3 +243,38 @@ html[data-theme] .rf-tools :focus-visible { outline-color: #ffda86; }
   .rs-count { margin-left: 0; }
 }
 @media (max-width: 530px) { .race-stats { padding: 18px 12px; } }
+
+/* Race archive and playback controls remain visible in the expanded field. */
+#race-pause[hidden], .race-replay [hidden], .race-replay[hidden] { display: none; }
+html[data-theme] #race-replay-toggle[aria-expanded="true"] { background: var(--na-blue); color: var(--na-paper); }
+.race-replay { flex: none; padding: 12px 20px; border-bottom: 1px solid var(--na-line); color: var(--na-blue); font-size: 12px; }
+.rr-library, #rr-transport { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.rr-library strong { font-size: 14px; margin-right: 5px; }
+.race-replay :is(select, button) { font: 600 12px var(--sans); height: 34px; padding: 0 10px; border: 1px solid var(--na-line); background: var(--na-panel); color: var(--na-blue); border-radius: 2px; cursor: pointer; }
+.race-replay :disabled { opacity: .6; }
+.race-replay button:hover { background: var(--na-soft); }
+#rr-list { min-width: 0; max-width: 100%; flex: 1 1 195px; font-variant-numeric: tabular-nums; }
+#rr-watch, #rr-play { background: var(--na-red); color: #fff6e6; border-color: var(--na-red); }
+#rr-play, #rr-refresh { font-size: 16px; width: 36px; padding: 0; }
+#rr-message:not(:empty) { display: block; margin-top: 8px; line-height: 1.5; }
+#rr-transport { margin-top: 10px; flex-wrap: nowrap; }
+#rr-time { font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#rr-seek { flex: 1; min-width: 40px; height: 22px; cursor: pointer; accent-color: var(--na-red); }
+.is-replaying .track-fill { transition: none; }
+.is-replaying .viewer-title .stream-dot { display: none; }
+#race-stream-state[data-state="replay"] { color: var(--na-accent); }
+@media (max-width: 1200px) {
+  #racing-viewer .viewer-bar { flex-wrap: wrap; height: auto; min-height: 64px; padding-block: 10px; }
+  #racing-viewer .viewer-controls { margin-left: auto; }
+  #racing-viewer .viewer-control { padding: 8px; }
+}
+@media (max-width: 600px) {
+  .race-replay { padding: 9px 10px; }
+  .race-replay :is(select, button) { font-size: 11px; padding-inline: 6px; }
+  .rr-library, #rr-transport { gap: 5px; }
+  .rr-library strong { font-size: 12px; }
+  #rr-list { flex-basis: 170px; }
+  #rr-rate { width: 52px; }
+  #racing-viewer .viewer-title { flex-direction: row; width: 100%; align-items: baseline; justify-content: space-between; }
+  #racing-viewer .viewer-controls { width: 100%; justify-content: space-between; }
+}

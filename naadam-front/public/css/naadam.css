@@ -351,7 +351,7 @@ html[data-theme] .arena-viewer.is-expanded {
   display: flex; flex-direction: column; width: 100%; height: auto; margin: 0;
   border: 0; border-radius: 0; background: var(--na-paper);
 }
-html[data-theme] .arena-viewer.is-expanded > :not(.viewer-bar, .arena-stage) { display: none; }
+html[data-theme] .arena-viewer.is-expanded > :not(.viewer-bar, .arena-stage, .race-replay) { display: none; }
 html[data-theme] .arena-viewer.is-expanded > .arena-stage { flex: 1; height: auto; min-height: 0; max-height: none; width: 100%; }
 .arena-viewer.is-expanded .wt-rank-legend { font-size: 11px; gap: 4px 18px; }
 @media (min-width: 1700px) { .arena-viewer .arena-stage { height: 620px; } }

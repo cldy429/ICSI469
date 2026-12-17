@@ -1,6 +1,7 @@
 // NAADAM frontend — simulated sport events are explicitly marked as DEMO.
 import {validRacePacket, filterHorses, RACE_PACKS, packForRank, raceGroup} from './racing.js';
 import {RaceDashboard} from './race-dashboard.js';
+import {RaceReplay} from './race-replay.js';
 import {ArcheryDemo} from './archery.js';
 import {initFieldViews} from './field-view.js';
 const $ = s => document.querySelector(s);
@@ -13,6 +14,30 @@ const raceRows=new Map();
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const raceText=(mn,en)=>document.documentElement.dataset.lang==='en'?en:mn;
+const replay = new RaceReplay((packet, paused) => {
+  racePaused = paused;
+  $('#race-pause').hidden = true;
+  $('#racing-viewer').classList.add('is-replaying');
+  raceStatus();
+  applyRace(packet);
+}, () => {
+  racePaused = false;
+  $('#racing-viewer').classList.remove('is-replaying');
+  $('#race-pause').hidden = false;
+  updatePauseButton();
+  raceStatus();
+  if (pendingRace) applyRace(pendingRace);
+  else { racePacket=null; racers=[]; renderRace(); }
+});
+function raceStatus(){
+  const status=$('#race-stream-state');
+  const state=replay.archive?'replay':sse?.readyState===EventSource.OPEN?'connected':'connecting';
+  status.dataset.state=state;
+  status.textContent=state==='replay'?raceText('Дахин үзэж байна','Replay'):
+    state==='connected'?raceText('Шууд байрлал · 1 сек','Live positions · 1s'):raceText('Холбогдож байна…','Connecting…');
+}
+$('#race-replay-toggle').onclick=()=>replay.panel.hidden ? replay.open(age) : replay.close();
+window.addEventListener('naadam:page',event=>{if(event.detail.page!=='racing')replay.close();});
 function fmt(n,d=1){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
 function sound(freq=440,dur=.1){if(!soundOn)return;try{audioCtx ||=new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(freq,audioCtx.currentTime);g.gain.setValueAtTime(.06,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+dur)}catch{}}
 function go(page){if(!pages.includes(page))page='home';currentPage=page;$$('.page').forEach(e=>{e.classList.toggle('active',e.id==='page-'+page)});$$('[data-route]').forEach(a=>{a.classList.toggle('active',a.dataset.route===page)});$('#mobile-nav').hidden=true;$('#menu-toggle').setAttribute('aria-expanded','false');window.scrollTo({top:0,behavior:reducedMotion?'instant':'smooth'});if(page==='racing'||page==='live')renderRace();syncArchery();emit('page',{page});sound(490,.08)}
@@ -54,7 +79,8 @@ function renderRace(){
   $('#track-fill').style.width=max+'%';
   $('#top-speed').textContent=fmt(Math.max(0,...sorted.map(h=>h.speed)))+' '+raceText('км/ц','km/h');
   $('#last-update').textContent=sorted.length?new Date(lastDataTime).toLocaleTimeString('en-GB',{hour12:false}):'—';
-  $('#race-phase').textContent=racePaused?raceText('Дүрслэл түр зогссон','View paused'):racePacket?.status==='finished'?raceText('100 морь барианд · шинэ уралдаан '+racePacket.restartsIn+' сек','100 finished · next race in '+racePacket.restartsIn+'s'):raceText(finished+' / 100 морь барианд',finished+' / 100 finished');
+  $('#race-phase').textContent=racePacket?.replay && finished===100 ? raceText('Давталт дууслаа','Replay complete') :
+    racePaused?raceText('Дүрслэл түр зогссон','View paused'):racePacket?.status==='finished'?raceText('100 морь барианд · шинэ уралдаан '+racePacket.restartsIn+' сек','100 finished · next race in '+racePacket.restartsIn+'s'):raceText(finished+' / 100 морь барианд',finished+' / 100 finished');
   $('#race-finished-count').textContent=finished+' / 100';
   $('#race-leader-name').textContent=leader?raceText(leader.name,leader.en):'—';
   $('#race-selected').hidden=!chosen;
@@ -69,7 +95,7 @@ function renderRace(){
   }
   const detail={...racePacket,sorted,paused:racePaused,selected:selectedRacer,pack:selectedPack};
   dashboard.update(detail);emit('race',detail);
-  if(racePacket&&finished>=3&&finishAnnounced!==racePacket.runId){finishAnnounced=racePacket.runId;emit('race-finish',{podium:sorted.filter(h=>h.finishedAt!==null).slice(0,3)});}
+  if(racePacket&&!racePacket.replay&&finished>=3&&finishAnnounced!==racePacket.runId){finishAnnounced=racePacket.runId;emit('race-finish',{podium:sorted.filter(h=>h.finishedAt!==null).slice(0,3)});}
 }
 function selectRacer(id){
   if(!racers.some(h=>h.id===id))return;
@@ -84,28 +110,29 @@ function selectPack(index){
   renderRace();sound(520,.055);
 }
 function applyRace(packet){
-  if(packet.runId!==racePacket?.runId){finishAnnounced=null;$('.lv-podium')?.remove();}
+  if(packet.runId!==racePacket?.runId||packet.replay!==racePacket?.replay)$('.lv-podium')?.remove();
   racePacket=packet;racers=packet.horses;lastDataTime=Date.parse(packet.generatedAt);renderRace();
 }
 function connectRace(){
   sse?.close();
   const stream=sse=new EventSource('/api/racing/events?age='+encodeURIComponent(age));
-  const status=$('#race-stream-state');status.textContent=raceText('Холбогдож байна…','Connecting…');status.dataset.state='connecting';
+  raceStatus();
   stream.onmessage=event=>{
     if(sse!==stream)return;
     let packet;try{packet=JSON.parse(event.data);}catch{return;}
     if(!validRacePacket(packet)||packet.age!==age)return;
-    status.textContent=raceText('Шууд байрлал · 1 сек','Live positions · 1s');status.dataset.state='connected';
+    raceStatus();
     $('#stream-status').textContent='DEMO · SSE STREAM';
-    pendingRace=packet;if(!racePaused)applyRace(packet);
+    pendingRace=packet;if(!replay.archive&&!racePaused)applyRace(packet);
   };
-  stream.onerror=()=>{if(sse!==stream)return;status.textContent=raceText('Дахин холбогдож байна…','Reconnecting…');status.dataset.state='reconnecting';};
+  stream.onerror=()=>{if(sse===stream)raceStatus();};
 }
 function ageChange(newAge){
+  replay.close();
   age=newAge;racePacket=null;pendingRace=null;racers=[];finishAnnounced=null;raceRows.clear();selectedRacer=null;selectedPack=null;
   if($('#race-list-mode').value==='pack')$('#race-list-mode').value='10';
   $('.lv-podium')?.remove();
-  racePaused=false;$('#race-pause').setAttribute('aria-pressed','false');$('#race-pause').innerHTML='Ⅱ <span>'+raceText('Түр зогсоох','Pause view')+'</span>';
+  racePaused=false;updatePauseButton();
   $$('.age-tab').forEach(button=>{button.classList.toggle('active',button.dataset.age===age);button.setAttribute('aria-pressed',String(button.dataset.age===age));});
   renderRace();connectRace();sound(600,.09);
 }
@@ -115,9 +142,14 @@ $('#race-list-mode').addEventListener('change',event=>{
   if(event.target.value==='pack' && !$('#race-search').value.trim())selectPack(0);
   else renderRace();
 });
-$('#race-pause').addEventListener('click',()=>{
-  racePaused=!racePaused;$('#race-pause').setAttribute('aria-pressed',String(racePaused));
+function updatePauseButton(){
+  $('#race-pause').setAttribute('aria-pressed',String(racePaused));
+  $('#race-pause').setAttribute('aria-label',racePaused?raceText('Үргэлжлүүлэх','Resume'):raceText('Түр зогсоох','Pause view'));
   $('#race-pause').innerHTML=racePaused?'▶ <span>'+raceText('Үргэлжлүүлэх','Resume')+'</span>':'Ⅱ <span>'+raceText('Түр зогсоох','Pause view')+'</span>';
+}
+$('#race-pause').addEventListener('click',()=>{
+  if(replay.archive)return;
+  racePaused=!racePaused;updatePauseButton();
   if(!racePaused&&pendingRace)applyRace(pendingRace);else renderRace();
 });
 new MutationObserver(renderRace).observe(document.documentElement,{attributes:true,attributeFilter:['data-lang']});

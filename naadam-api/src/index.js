@@ -5,6 +5,7 @@ import {WrestlingArena} from './wrestling-arena.js';
 import {RacingArena} from './racing-arena.js';
 import {horseResponse} from './horses.js';
 import {RACE_AGES} from './racing-demo.js';
+import {replayResponse} from './race-replays.js';
 import {ArcheryArena} from './archery-arena.js';
 import {archerResponse} from './archers.js';
 import {SensorRoom} from './sensor-room.js';
@@ -41,6 +42,9 @@ export default {
         return await env.ARCHERY.getByName(`${gender}-${speed}x`).fetch(request);
       }
       if (pathname === '/api/horses' || pathname.startsWith('/api/horses/')) return await horseResponse(request, env.DB);
+      if (pathname === '/api/racing/replays' || pathname.startsWith('/api/racing/replays/')) {
+        return await replayResponse(request, env.RACE_REPLAYS);
+      }
       if (/^\/api\/racing\/(events|state)$/.test(pathname)) {
         if (request.method !== 'GET') return json({error: 'method not allowed'}, 405, {Allow: 'GET'});
         const age = new URL(request.url).searchParams.get('age') ?? 'Азарга';
